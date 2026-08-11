@@ -1,0 +1,23 @@
+from reportlab.pdfgen import canvas
+import os
+os.makedirs('../sample-docs', exist_ok=True)
+c = canvas.Canvas('../sample-docs/apollo_pharmacy_complaint.pdf')
+c.drawString(100, 800, 'Complaint Report - Apollo Pharmacy')
+c.drawString(100, 780, 'Date: 2026-08-11')
+c.drawString(100, 760, 'Product: Amoxicillin Capsules 500mg')
+c.drawString(100, 740, 'Batch: AMX240602')
+c.drawString(100, 720, 'Mfg Date: March 2026')
+c.drawString(100, 700, 'Exp Date: February 2028')
+c.drawString(100, 680, 'Issue: We have noticed discoloured capsules in 4 bottles.')
+c.drawString(100, 660, 'Please investigate immediately.')
+c.save()
+
+c = canvas.Canvas('../sample-docs/global_distributors_complaint.pdf')
+c.drawString(100, 800, 'Quality Issue Report')
+c.drawString(100, 780, 'Source: Global Distributors Inc.')
+c.drawString(100, 760, 'Item: Ibuprofen Tablets 200mg')
+c.drawString(100, 740, 'Lot Number: IBU99201')
+c.drawString(100, 720, 'Quantity Affected: 1500 boxes')
+c.drawString(100, 700, 'Description: The packaging seals on the blister packs are broken.')
+c.drawString(100, 680, 'This compromises the sterility of the product.')
+c.save()
