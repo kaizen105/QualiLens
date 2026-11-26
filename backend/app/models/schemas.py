@@ -177,6 +177,8 @@ class ComplaintResponse(BaseModel):
     qa_review_status: str = "pending_qa_review"
     qa_reviewer_severity: Optional[str] = None
     qa_override_reason: Optional[str] = None
+    is_synthetic: bool = False
+    synthetic_record_id: Optional[str] = None
 
     @computed_field
     @property
@@ -247,3 +249,40 @@ class ComplaintAuditLogResponse(BaseModel):
     new_value: Optional[str] = None
     changed_at: datetime
     actor: str
+
+
+class SemanticSearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    query: str = Field(..., min_length=2, max_length=1000)
+    top_k: int = Field(10, ge=1, le=50)
+    model_name: Optional[str] = Field(None, max_length=150)
+    model_version: Optional[str] = Field(None, max_length=64)
+    product_name: Optional[str] = Field(None, max_length=255)
+    batch_lot_number: Optional[str] = Field(None, max_length=100)
+    status: Optional[Literal["draft", "saved"]] = None
+    include_synthetic: bool = True
+
+
+class SemanticSearchResultItem(BaseModel):
+    complaint_id: UUID
+    similarity_score: float
+    product_name: Optional[str] = None
+    batch_lot_number: Optional[str] = None
+    complaint_type: Optional[str] = None
+    risk_severity: Optional[str] = None
+    effective_severity: Optional[str] = None
+    complaint_description: Optional[str] = None
+    is_synthetic: bool = False
+    synthetic_record_id: Optional[str] = None
+    model_name: str
+    model_version: str
+
+
+class SemanticSearchResponse(BaseModel):
+    results: List[SemanticSearchResultItem]
+    total_returned: int
+    model_name: str
+    model_version: str
+    vector_dimension: int
+    latency_ms: float

@@ -20,8 +20,11 @@ from app.models.schemas import (
     ComplaintListResponse,
     ComplaintResponse,
     QAReviewUpdate,
+    SemanticSearchRequest,
+    SemanticSearchResponse,
 )
 from app.services.dedup import build_normalized_payload_snapshot, compute_dedup_hash
+from app.services.retrieval import search_similar_complaints
 
 logger = logging.getLogger(__name__)
 
@@ -598,6 +601,53 @@ def list_complaints(
                 retryable=True,
             ),
         )
+
+
+@router.post("/search/semantic", response_model=SemanticSearchResponse)
+def semantic_search_complaints(
+    request: SemanticSearchRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Semantic similarity retrieval across complaint_embeddings, explicitly filtered
+    by (model_name, model_version) so incompatible embeddings are never mixed.
+    """
+    try:
+        results, model_name, model_version, dim, latency_ms = search_similar_complaints(
+            db=db,
+            query=request.query,
+            top_k=request.top_k,
+            model_name=request.model_name,
+            model_version=request.model_version,
+            product_name=request.product_name,
+            batch_lot_number=request.batch_lot_number,
+            status=request.status,
+            include_synthetic=request.include_synthetic,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=_error_detail("INVALID_SEARCH_QUERY", str(exc)),
+        ) from exc
+    except OperationalError:
+        logger.exception("Database unavailable during semantic search")
+        raise HTTPException(
+            status_code=503,
+            detail=_error_detail(
+                "DATABASE_UNAVAILABLE",
+                "Database is temporarily unavailable.",
+                retryable=True,
+            ),
+        )
+
+    return SemanticSearchResponse(
+        results=results,
+        total_returned=len(results),
+        model_name=model_name,
+        model_version=model_version,
+        vector_dimension=dim,
+        latency_ms=latency_ms,
+    )
 
 
 @router.get("/{complaint_id}", response_model=ComplaintResponse)

@@ -1,0 +1,109 @@
+[
+  {
+    "id": "Q01_CONTAMINATION",
+    "slice": "relevant_defect",
+    "query": "visible mold and foreign particulate inside sealed medicine bottle",
+    "expected_category_label": "Contamination / Foreign Matter / Microbial",
+    "expected_keywords": ["mold", "particulate"]
+  },
+  {
+    "id": "Q02_STERILITY_BLISTER",
+    "slice": "similar_not_identical",
+    "query": "broken blister seal compromising sterility of product",
+    "expected_category_label": "Sterility / Container-Closure Integrity Breach",
+    "expected_keywords": ["steril", "seal"]
+  },
+  {
+    "id": "Q03_TRANSIT_OUTER_CARTON",
+    "slice": "similar_not_identical",
+    "query": "crushed outer shipping carton damaged during transit",
+    "expected_category_label": "Secondary Packaging / Transit / Cold-Chain Excursion",
+    "expected_keywords": ["crushed", "carton", "transit"]
+  },
+  {
+    "id": "Q04_MIXUP_WRONG_TABLETS",
+    "slice": "relevant_defect",
+    "query": "container labeled wrong strength had wrong tablets inside",
+    "expected_category_label": "Product Mix-Up / Mislabeling / Packaging Error",
+    "expected_keywords": ["wrong tablets", "mismatched"]
+  },
+  {
+    "id": "Q05_TAMPERING",
+    "slice": "relevant_defect",
+    "query": "suspected counterfeit packaging with broken tamper-evident seal",
+    "expected_category_label": "Suspected Counterfeit / Tampering",
+    "expected_keywords": ["tamper", "counterfeit"]
+  },
+  {
+    "id": "Q06_ADVERSE_EVENT",
+    "slice": "relevant_defect",
+    "query": "patient experienced allergic rash and vomiting after taking capsules",
+    "expected_category_label": "Adverse Event / Safety Overlap",
+    "expected_keywords": ["allergic", "rash", "vomiting"]
+  },
+  {
+    "id": "Q07_STABILITY_DISCOLOR",
+    "slice": "relevant_defect",
+    "query": "discoloured capsules and unusual odor indicating stability defect",
+    "expected_category_label": "Chemical / Physical Stability or Potency Defect",
+    "expected_keywords": ["discolour", "odor"]
+  },
+  {
+    "id": "Q08_PHYSICAL_CHIPPED",
+    "slice": "relevant_defect",
+    "query": "chipped and broken tablets discovered inside pack",
+    "expected_category_label": "Physical / Dosage-Form Defect",
+    "expected_keywords": ["chipped", "broken"]
+  },
+  {
+    "id": "Q09_LABEL_LEGIBILITY",
+    "slice": "similar_not_identical",
+    "query": "smudged lot number print and torn primary pack label",
+    "expected_category_label": "Primary Packaging / Labeling Legibility Defect",
+    "expected_keywords": ["smudged", "torn label"]
+  },
+  {
+    "id": "Q10_COLD_CHAIN",
+    "slice": "similar_not_identical",
+    "query": "cold-chain temperature excursion in shipping container",
+    "expected_category_label": "Secondary Packaging / Transit / Cold-Chain Excursion",
+    "expected_keywords": ["cold-chain", "temperature excursion"]
+  },
+  {
+    "id": "Q11_COA_INQUIRY",
+    "slice": "relevant_defect",
+    "query": "certificate of analysis documentation inquiry for batch",
+    "expected_category_label": "Documentation / Supply / Quality Inquiry",
+    "expected_keywords": ["certificate of analysis"]
+  },
+  {
+    "id": "Q12_ANOMALY_VIAL_BATCH",
+    "slice": "planted_anomaly",
+    "query": "Synthetic Sterile Vial Product X batch SYN-ANOM-VIAL-07 broken sterile seal",
+    "expected_batch": "SYN-ANOM-VIAL-07",
+    "expected_category_label": "Contamination / Foreign Matter / Microbial",
+    "expected_keywords": ["SYN-ANOM-VIAL-07"]
+  },
+  {
+    "id": "Q13_ANOMALY_TAB_BATCH",
+    "slice": "planted_anomaly",
+    "query": "Synthetic Oral Tablet Y batch SYN-ANOM-TAB-19 discoloured tablets odor",
+    "expected_batch": "SYN-ANOM-TAB-19",
+    "expected_category_label": "Chemical / Physical Stability or Potency Defect",
+    "expected_keywords": ["SYN-ANOM-TAB-19"]
+  },
+  {
+    "id": "Q14_PRODUCT_AMOXICILLIN",
+    "slice": "batch_product_query",
+    "query": "Amoxicillin Capsules 500mg discoloured units",
+    "expected_product_substring": "Amoxicillin",
+    "expected_keywords": ["amoxicillin"]
+  },
+  {
+    "id": "Q15_PRODUCT_INSULIN",
+    "slice": "batch_product_query",
+    "query": "Insulin Glargine Injection Pen temperature excursion",
+    "expected_product_substring": "Insulin Glargine",
+    "expected_keywords": ["insulin glargine"]
+  }
+]
