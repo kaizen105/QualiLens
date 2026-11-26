@@ -1,44 +1,43 @@
+import logging
+import os
+
 from dotenv import load_dotenv
+
 load_dotenv()
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import router as complaints_router
 
-"""
-FastAPI Application Entrypoint
-
-What it does:
-Instantiates the FastAPI application, configures global middleware (like CORS),
-and includes the API routers.
-
-Why CORS?
-During local development, the React frontend runs on a different port (e.g., 5173) 
-than the FastAPI backend (8000). CORS middleware is required to allow the browser 
-to make these cross-origin requests.
-"""
+logging.basicConfig(
+    level=os.getenv("LOG_LEVEL", "INFO"),
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
 
 app = FastAPI(
-    title="AIVOA Complaint Management API",
-    description="Backend API for the AI-powered Complaint Copilot",
-    version="1.0.0"
+    title="QualiLens Quality Intelligence API",
+    description="Backend API for QualiLens AI-powered Pharmaceutical Quality Intelligence Platform",
+    version="1.0.0",
 )
 
-# Configure CORS for local development
+_raw_origins = os.getenv(
+    "CORS_ALLOWED_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173",
+)
+allowed_origins = [origin.strip() for origin in _raw_origins.split(",") if origin.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], # In production, restrict this to the exact frontend URL
+    allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
-# Include the endpoints defined in api/routes.py
 app.include_router(complaints_router)
+
 
 @app.get("/health")
 def health_check():
-    """
-    Simple health check endpoint to verify the server is running.
-    """
+    """Simple health check endpoint to verify the server is running."""
     return {"status": "ok"}
