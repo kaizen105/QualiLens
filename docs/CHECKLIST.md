@@ -36,11 +36,15 @@ Status legend:
 - [x] `done` Replace deprecated Pydantic v2 class-based `Config` with `ConfigDict(from_attributes=True)` (`backend/app/models/schemas.py`)
 - [x] `partial` Isolated SQLite persistence, retrieval, dedup, rollback, and migration tests (`18` Phase 2 tests passing; live PostgreSQL `alembic upgrade head` requires running Postgres)
 
-## Phase 3: AI Engineering & LangGraph (Remaining)
-- [ ] `deferred` Native Pydantic structured outputs (replace regex `parse_llm_json`)
-- [ ] `deferred` Prompt injection delimiters (`<document_content>`) and system/user role separation
-- [ ] `deferred` Evidence grounding: page numbers, bounding boxes, and verbatim quote citations
-- [ ] `deferred` Full-state null-overwrite protection on `new` / `document` extraction
+## Phase 3: AI Engineering & LangGraph
+- [x] `done` Native JSON mode with narrow unsupported-`response_format` 400 fallback + system/user role separation (`backend/app/services/llm_client.py`)
+- [x] `done` Strict Pydantic extraction schemas (`extra="forbid"`) & `parse_and_validate_llm_output` rejecting malformed/invalid types (`backend/app/graph/extraction_schemas.py`, `backend/app/graph/utils.py`)
+- [x] `done` Separate source facts (`facts`) from model-inferred classifications (`model_interpretations`) and preserve month-level dates in prompts (`backend/app/graph/prompts.py`, `backend/app/graph/state.py`)
+- [x] `done` Option A deterministic evidence quote verification (whitespace/case normalization only, no fuzzy matching) quarantining unverified/missing quotes into `unverified_candidates` + `warnings` (`backend/app/graph/grounding.py`)
+- [x] `done` Prompt injection defense-in-depth: role isolation, `<untrusted_complaint_data>` escaping, heuristic scanner, strict schema whitelist, and deterministic completeness (`backend/app/graph/grounding.py`, `backend/app/graph/prompts.py`)
+- [x] `done` Deterministic `completeness_check_node` without LLM calls + provenance survival across `edit` merges (`backend/app/graph/nodes.py`)
+- [x] `done` Page-numbered PDF text output `[PAGE N]` for page-level citations (`backend/app/api/routes.py`)
+- [x] `partial` Mocked extraction, schema-validation, quarantine, injection, retry, and save-compatibility test suite (`12` new Phase 3 tests passing with MOCKED LLM; live Groq verification pending)
 
 ## Phase 4: Pharmaceutical QA & Regulatory Grounding
 - [ ] `todo` Standardized complaint taxonomy (e.g., MedDRA / defect categories)

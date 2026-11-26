@@ -3,10 +3,11 @@ from unittest.mock import MagicMock
 
 import httpx
 import pytest
-from groq import APIConnectionError, AuthenticationError, RateLimitError
+from groq import APIConnectionError, APIStatusError, AuthenticationError, RateLimitError
 
 from app.services import llm_client
 from app.services.llm_client import (
+    LLMCallError,
     LLMConfigurationError,
     LLMRateLimitError,
     LLMResult,
@@ -151,3 +152,55 @@ def test_call_llm_env_configurable_models_MOCKED(monkeypatch):
     assert result.model == "custom-fallback-model"
     assert mock_client.chat.completions.create.call_args_list[0].kwargs["model"] == "custom-primary-model"
     assert mock_client.chat.completions.create.call_args_list[1].kwargs["model"] == "custom-fallback-model"
+
+
+def test_call_llm_json_mode_unsupported_400_retries_without_response_format_MOCKED(monkeypatch):
+    req = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+    resp = httpx.Response(400, request=req)
+    unsupported_err = APIStatusError(
+        "response_format json_object is not supported for this model",
+        response=resp,
+        body={"error": {"message": "response_format json_object is not supported"}},
+    )
+
+    mock_client = MagicMock()
+    mock_client.chat.completions.create.side_effect = [
+        unsupported_err,
+        _mock_groq_response('{"input_type": "new"}', prompt_tokens=15, completion_tokens=5),
+    ]
+    monkeypatch.setattr(llm_client, "client", mock_client)
+
+    result = call_llm_with_telemetry(
+        "classify",
+        system_prompt="You are a router.",
+        json_mode=True,
+    )
+
+    assert result.content == '{"input_type": "new"}'
+    assert result.fallback_used is False
+    assert result.total_tokens == 20
+    assert mock_client.chat.completions.create.call_count == 2
+    first_kwargs = mock_client.chat.completions.create.call_args_list[0].kwargs
+    second_kwargs = mock_client.chat.completions.create.call_args_list[1].kwargs
+    assert first_kwargs["response_format"] == {"type": "json_object"}
+    assert "response_format" not in second_kwargs
+    assert second_kwargs["messages"][0]["role"] == "system"
+
+
+def test_call_llm_arbitrary_400_does_not_fallback_from_json_mode_MOCKED(monkeypatch):
+    req = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+    resp = httpx.Response(400, request=req)
+    bad_req_err = APIStatusError(
+        "context length exceeded",
+        response=resp,
+        body={"error": {"message": "context length exceeded"}},
+    )
+
+    mock_client = MagicMock()
+    mock_client.chat.completions.create.side_effect = bad_req_err
+    monkeypatch.setattr(llm_client, "client", mock_client)
+
+    with pytest.raises(LLMCallError, match="HTTP 400"):
+        call_llm_with_telemetry("too long", json_mode=True)
+
+    assert mock_client.chat.completions.create.call_count == 1

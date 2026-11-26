@@ -6,10 +6,10 @@ from app.main import app
 
 
 def make_text_pdf_bytes(text: str) -> bytes:
-    """Creates a valid in-memory PDF containing the given text."""
+    """Creates a valid in-memory PDF containing the given text wrapped within page bounds."""
     doc = pymupdf.open()
     page = doc.new_page()
-    page.insert_text((72, 72), text)
+    page.insert_textbox(pymupdf.Rect(72, 72, 520, 750), text)
     pdf_bytes = doc.tobytes()
     doc.close()
     return pdf_bytes
