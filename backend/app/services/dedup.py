@@ -136,6 +136,9 @@ _SNAPSHOT_TEXT_FIELDS = (
     "risk_severity",
     "recommended_action",
     "risk_rationale",
+    "qa_review_status",
+    "qa_reviewer_severity",
+    "qa_override_reason",
 )
 
 
@@ -160,4 +163,7 @@ def build_normalized_payload_snapshot(data: Dict[str, Any]) -> Dict[str, Any]:
     if comp is not None and hasattr(comp, "model_dump"):
         comp = comp.model_dump()
     snapshot["completeness_check"] = json.loads(json.dumps(comp, sort_keys=True)) if comp is not None else None
+
+    qa_ass = data.get("qa_assessment")
+    snapshot["qa_assessment"] = json.loads(json.dumps(qa_ass, sort_keys=True)) if qa_ass is not None else None
     return snapshot

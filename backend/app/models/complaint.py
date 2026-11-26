@@ -61,9 +61,13 @@ class Complaint(Base):
     recommended_action = Column(String, nullable=True)
     risk_rationale = Column(String, nullable=True)
 
-    # --- Completeness & Date Parse Warnings ---
+    # --- Completeness, Date Warnings & QA Decision Support ---
     completeness_check = Column(JSON, nullable=True)
     date_warnings = Column(JSON, nullable=True)
+    qa_assessment = Column(JSON, nullable=True)
+    qa_review_status = Column(String(50), nullable=False, default="pending_qa_review")
+    qa_reviewer_severity = Column(String(50), nullable=True)
+    qa_override_reason = Column(String, nullable=True)
 
 
 class ComplaintAuditLog(Base):

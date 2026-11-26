@@ -19,6 +19,7 @@ from app.models.schemas import (
     ComplaintCreate,
     ComplaintListResponse,
     ComplaintResponse,
+    QAReviewUpdate,
 )
 from app.services.dedup import build_normalized_payload_snapshot, compute_dedup_hash
 
@@ -303,6 +304,10 @@ def _orm_to_snapshot_dict(record: Complaint) -> dict:
         "recommended_action": record.recommended_action,
         "risk_rationale": record.risk_rationale,
         "completeness_check": record.completeness_check,
+        "qa_assessment": record.qa_assessment,
+        "qa_review_status": record.qa_review_status,
+        "qa_reviewer_severity": record.qa_reviewer_severity,
+        "qa_override_reason": record.qa_override_reason,
     }
 
 
@@ -476,6 +481,81 @@ def save_complaint(
         )
 
     return db_complaint
+
+
+@router.patch("/{complaint_id}/qa-review", response_model=ComplaintResponse)
+def update_qa_review(
+    complaint_id: UUID,
+    review_data: QAReviewUpdate,
+    db: Session = Depends(get_db),
+):
+    """
+    Dedicated human QA review / severity override endpoint.
+    Preserves the original preliminary AI/deterministic risk_severity and qa_assessment,
+    updates reviewer fields, and records atomic audit log entries (unauthenticated placeholder actor).
+    """
+    try:
+        complaint = db.get(Complaint, complaint_id)
+    except OperationalError:
+        logger.exception("Database unavailable fetching complaint %s for QA review", complaint_id)
+        raise HTTPException(
+            status_code=503,
+            detail=_error_detail(
+                "DATABASE_UNAVAILABLE",
+                "Database is temporarily unavailable.",
+                retryable=True,
+            ),
+        )
+
+    if complaint is None:
+        raise HTTPException(
+            status_code=404,
+            detail=_error_detail("COMPLAINT_NOT_FOUND", "Complaint record not found."),
+        )
+
+    updates = {
+        "qa_review_status": review_data.qa_review_status,
+        "qa_reviewer_severity": review_data.qa_reviewer_severity,
+        "qa_override_reason": review_data.qa_override_reason,
+    }
+
+    for field_name, new_val in updates.items():
+        old_val = getattr(complaint, field_name)
+        if old_val != new_val:
+            setattr(complaint, field_name, new_val)
+            db.add(
+                ComplaintAuditLog(
+                    complaint_id=complaint_id,
+                    field_name=field_name,
+                    old_value=_serialize_audit_value(old_val) if old_val is not None else None,
+                    new_value=_serialize_audit_value(new_val) if new_val is not None else None,
+                    actor="qa_reviewer_unauthenticated",
+                )
+            )
+
+    try:
+        db.commit()
+        db.refresh(complaint)
+    except OperationalError:
+        db.rollback()
+        logger.exception("Database connection lost updating QA review for %s", complaint_id)
+        raise HTTPException(
+            status_code=503,
+            detail=_error_detail(
+                "DATABASE_UNAVAILABLE",
+                "Database is temporarily unavailable.",
+                retryable=True,
+            ),
+        )
+    except SQLAlchemyError:
+        db.rollback()
+        logger.exception("Database error updating QA review for %s", complaint_id)
+        raise HTTPException(
+            status_code=500,
+            detail=_error_detail("DATABASE_ERROR", "Failed to update QA review."),
+        )
+
+    return complaint
 
 
 @router.get("", response_model=ComplaintListResponse)

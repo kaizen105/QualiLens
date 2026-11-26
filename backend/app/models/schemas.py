@@ -1,8 +1,8 @@
 from datetime import datetime
-from typing import Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
 from app.services.dedup import normalize_date_value
 
@@ -11,6 +11,11 @@ _ALLOWED_RISK_SEVERITIES = {
     "major": "Major",
     "critical": "Critical",
     "unavailable": "Unavailable",
+}
+_ALLOWED_REVIEWER_SEVERITIES = {
+    "minor": "Minor",
+    "major": "Major",
+    "critical": "Critical",
 }
 
 
@@ -59,8 +64,12 @@ class ComplaintCreate(BaseModel):
     recommended_action: Optional[str] = Field(None, max_length=500)
     risk_rationale: Optional[str] = Field(None, max_length=5000)
 
-    # Completeness Checker
+    # Completeness Checker & QA Decision Support
     completeness_check: Optional[CompletenessCheckSchema] = None
+    qa_assessment: Optional[Dict[str, Any]] = None
+    qa_review_status: Literal["pending_qa_review", "qa_reviewed", "qa_overridden"] = "pending_qa_review"
+    qa_reviewer_severity: Optional[Literal["Minor", "Major", "Critical"]] = None
+    qa_override_reason: Optional[str] = Field(None, max_length=2000)
 
     @field_validator("risk_severity", mode="before")
     @classmethod
@@ -69,6 +78,17 @@ class ComplaintCreate(BaseModel):
             return None
         if isinstance(value, str):
             mapped = _ALLOWED_RISK_SEVERITIES.get(value.strip().lower())
+            if mapped:
+                return mapped
+        return value
+
+    @field_validator("qa_reviewer_severity", mode="before")
+    @classmethod
+    def _normalize_reviewer_severity(cls, value):
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None
+        if isinstance(value, str):
+            mapped = _ALLOWED_REVIEWER_SEVERITIES.get(value.strip().lower())
             if mapped:
                 return mapped
         return value
@@ -84,6 +104,7 @@ class ComplaintCreate(BaseModel):
         "priority",
         "recommended_action",
         "risk_rationale",
+        "qa_override_reason",
         mode="before",
     )
     @classmethod
@@ -93,7 +114,7 @@ class ComplaintCreate(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def _normalize_dates_and_collect_warnings(self):
+    def _normalize_dates_and_validate_qa_override(self):
         warnings: Dict[str, str] = {}
         for field_name in ("manufacturing_date", "expiry_date", "complaint_date"):
             raw_val = getattr(self, field_name)
@@ -102,6 +123,15 @@ class ComplaintCreate(BaseModel):
             if warning:
                 warnings[field_name] = warning
         self._date_warnings = warnings or None
+
+        if self.qa_reviewer_severity is not None:
+            if not self.qa_override_reason or not self.qa_override_reason.strip():
+                raise ValueError("qa_override_reason is required and must be non-empty when qa_reviewer_severity is supplied.")
+            if self.qa_review_status == "pending_qa_review":
+                self.qa_review_status = "qa_overridden"
+        elif self.qa_review_status == "qa_overridden":
+            raise ValueError("qa_reviewer_severity is required when qa_review_status is 'qa_overridden'.")
+
         return self
 
     @property
@@ -143,6 +173,57 @@ class ComplaintResponse(BaseModel):
 
     completeness_check: Optional[CompletenessCheckSchema] = None
     date_warnings: Optional[Dict[str, str]] = None
+    qa_assessment: Optional[Dict[str, Any]] = None
+    qa_review_status: str = "pending_qa_review"
+    qa_reviewer_severity: Optional[str] = None
+    qa_override_reason: Optional[str] = None
+
+    @computed_field
+    @property
+    def effective_severity(self) -> Optional[str]:
+        """Authoritative severity: reviewer override if present, otherwise preliminary AI/QA severity."""
+        return self.qa_reviewer_severity if self.qa_reviewer_severity is not None else self.risk_severity
+
+
+class QAReviewUpdate(BaseModel):
+    """
+    Validated payload for dedicated human QA review / severity override updates.
+    Never modifies the original preliminary risk_severity or qa_assessment.
+    """
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    qa_review_status: Literal["pending_qa_review", "qa_reviewed", "qa_overridden"]
+    qa_reviewer_severity: Optional[Literal["Minor", "Major", "Critical"]] = None
+    qa_override_reason: Optional[str] = Field(None, max_length=2000)
+
+    @field_validator("qa_reviewer_severity", mode="before")
+    @classmethod
+    def _normalize_reviewer_severity(cls, value):
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None
+        if isinstance(value, str):
+            mapped = _ALLOWED_REVIEWER_SEVERITIES.get(value.strip().lower())
+            if mapped:
+                return mapped
+        return value
+
+    @field_validator("qa_override_reason", mode="before")
+    @classmethod
+    def _empty_reason_to_none(cls, value):
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @model_validator(mode="after")
+    def _validate_override_rules(self):
+        if self.qa_reviewer_severity is not None:
+            if not self.qa_override_reason or not self.qa_override_reason.strip():
+                raise ValueError("qa_override_reason is required and must be non-empty when qa_reviewer_severity is supplied.")
+            if self.qa_review_status != "qa_overridden":
+                self.qa_review_status = "qa_overridden"
+        elif self.qa_review_status == "qa_overridden":
+            raise ValueError("qa_reviewer_severity is required when qa_review_status is 'qa_overridden'.")
+        return self
 
 
 # Backward-compatible alias for any callers importing ComplaintRecordSchema
