@@ -25,13 +25,16 @@ Status legend:
 - [x] `partial` Mocked unit & API reliability test suite (`30` tests passing with MOCKED LLM; live Groq & live Postgres still require live verification)
 - [ ] `deferred` `.eml` RFC 822 / MIME header & attachment parsing (currently plain-text UTF-8 only)
 
-## Phase 2: Backend Engineering (Deferred / Next)
-- [ ] `deferred` Pydantic request body validation on `POST /api/complaints/{id}/save` (`ComplaintRecordSchema`)
-- [ ] `deferred` Align SQLAlchemy date columns vs Pydantic `Optional[date]` (`complaints` table)
-- [ ] `deferred` Replace mocked `GET /api/complaints/{id}` with real DB query
-- [ ] `deferred` Implement `GET /api/complaints` listing with pagination, filtering, and search
-- [ ] `deferred` Database indexes, uniqueness constraints, and Alembic migrations
-- [ ] `deferred` Fix Pydantic v2 `ConfigDict` deprecation warning in `backend/app/models/schemas.py`
+## Phase 2: Backend Engineering
+- [x] `done` Pydantic request validation (`ComplaintCreate`) on `POST /api/complaints/{id}/save` requiring `product_name` and `complaint_description` (`backend/app/models/schemas.py`)
+- [x] `done` Preserve month-level dates (`March 2026` -> `2026-03`) without inventing days; preserve and flag unparseable date text in `date_warnings` (`backend/app/services/dedup.py`, `backend/app/models/schemas.py`)
+- [x] `done` Deterministic deduplication (`dedup_hash`) with explicit 6-field normalization, conservative missing-anchor handling, same-ID idempotency (`200`), and conflict/duplicate (`409`) (`backend/app/services/dedup.py`, `backend/app/api/routes.py`)
+- [x] `done` Replace mocked `GET /api/complaints/{id}` with real DB lookup + `404 COMPLAINT_NOT_FOUND` (`backend/app/api/routes.py`)
+- [x] `done` Implement `GET /api/complaints` listing with pagination (`limit` default 25 / max 100, `offset`), `q` search on product/batch, and `status` filter (`backend/app/api/routes.py`)
+- [x] `done` Append-only `complaint_audit_logs` table recording atomic system record-creation events (`actor="system"`) + `GET /api/complaints/{id}/audit` (`backend/app/models/complaint.py`, `backend/app/api/routes.py`)
+- [x] `done` Database indexes, unique `dedup_hash` constraint, and Alembic baseline/upgrade migration supporting fresh and legacy schemas with duplicate pre-check (`backend/alembic.ini`, `backend/migrations/versions/0001_baseline_and_phase2.py`)
+- [x] `done` Replace deprecated Pydantic v2 class-based `Config` with `ConfigDict(from_attributes=True)` (`backend/app/models/schemas.py`)
+- [x] `partial` Isolated SQLite persistence, retrieval, dedup, rollback, and migration tests (`18` Phase 2 tests passing; live PostgreSQL `alembic upgrade head` requires running Postgres)
 
 ## Phase 3: AI Engineering & LangGraph (Remaining)
 - [ ] `deferred` Native Pydantic structured outputs (replace regex `parse_llm_json`)

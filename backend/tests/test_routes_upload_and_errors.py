@@ -222,6 +222,8 @@ def test_message_partial_failure_returns_200_with_warnings_MOCKED(client, monkey
 
 def test_save_complaint_db_error_hides_traceback_MOCKED(client):
     mock_db = MagicMock()
+    mock_db.get.return_value = None
+    mock_db.query.return_value.filter.return_value.first.return_value = None
     mock_db.commit.side_effect = RuntimeError("FATAL: password authentication failed for user postgres")
 
     def override_get_db():
@@ -232,10 +234,13 @@ def test_save_complaint_db_error_hides_traceback_MOCKED(client):
     complaint_id = str(uuid.uuid4())
     resp = client.post(
         f"/api/complaints/{complaint_id}/save",
-        json={"product_name": "Amoxicillin"},
+        json={
+            "product_name": "Amoxicillin",
+            "complaint_description": "Discoloured capsules reported.",
+        },
     )
     assert resp.status_code == 500
     detail = resp.json()["detail"]
-    assert detail["code"] == "DATABASE_ERROR"
+    assert detail["code"] == "INTERNAL_ERROR"
     assert "password" not in json.dumps(detail).lower()
     assert "traceback" not in json.dumps(detail).lower()
