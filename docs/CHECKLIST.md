@@ -57,9 +57,11 @@ Status legend:
 - [ ] `deferred` Batch/product master traceability & full CAPA workflow module
 
 ## Phase 5: Synthetic Data & Data Engineering
-- [ ] `todo` 50,000 synthetic complaint dataset generator
-- [ ] `todo` PostgreSQL `pgvector` extension & embedding pipeline
-- [ ] `todo` Dagster asset orchestration & deduplication
+- [x] `done` Deterministic 50,000 synthetic complaint cohort generator (`clean`, `exact_duplicate`, `near_duplicate`, `incomplete_traceability`, `anomaly_sterile_vial`, `anomaly_stability_tab`, `malformed/contradictory`) + incremental generator (`backend/app/data_eng/synthetic_generator.py`)
+- [x] `done` Pinned Hugging Face `sentence-transformers/all-MiniLM-L6-v2` (384-dim, rev `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`) embedder + canonical text + vector validation (`backend/app/services/embeddings.py`)
+- [x] `done` PostgreSQL `pgvector` extension (`0.8.7`), separate `complaint_embeddings` table with HNSW cosine index (`ix_complaint_embeddings_hnsw`), quarantine/run-metrics tables, and Alembic migration `0003` (`backend/app/models/complaint.py`, `backend/migrations/versions/0003_phase5_pgvector_and_pipeline.py`)
+- [x] `done` Dockerized Dagster orchestration (`initial_50k_seed_job`, `nightly_incremental_job`, `embedding_backfill_job`) verified live against `pgvector/pgvector:pg15` (`47,070` complaints & `47,070` vectors indexed, `905` quarantined, idempotent re-run verified) (`backend/dagster_pipeline/assets.py`, `backend/dagster_pipeline/definitions.py`, `docker-compose.yml`)
+- [x] `done` Retrieval quality benchmark (`eval_queries.json`, Recall@5 `0.8667`, Recall@10 `0.8667`, MRR `0.8667`, planted-anomaly Recall@5 `1.0`) and `POST /api/complaints/search/semantic` endpoint (`backend/app/data_eng/retrieval_eval.py`, `backend/app/services/retrieval.py`, `backend/app/api/routes.py`)
 
 ## Phase 6: AI Evaluation & Analytics
 - [ ] `todo` Golden benchmark dataset & field-level precision/recall evaluator

@@ -1,6 +1,7 @@
 fastapi
 uvicorn
 sqlalchemy
+psycopg[binary]
 psycopg2-binary
 pydantic
 langgraph
@@ -10,3 +11,7 @@ pymupdf
 python-multipart
 python-dotenv
 alembic
+pgvector
+dagster
+dagster-webserver
+sentence-transformers

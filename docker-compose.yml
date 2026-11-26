@@ -2,17 +2,75 @@ version: '3.8'
 
 services:
   db:
-    image: postgres:15
-    container_name: aivoa_postgres
+    image: pgvector/pgvector:pg15
+    container_name: qualilens_postgres
+    labels:
+      - "com.qualilens.description=QualiLens PostgreSQL + pgvector Database"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgrespassword
-      POSTGRES_DB: aivoa
+      POSTGRES_DB: qualilens
     ports:
       - "5440:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d qualilens"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: qualilens_backend
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgrespassword@db:5432/qualilens
+      DOCKER_DATABASE_URL: postgresql://postgres:postgrespassword@db:5432/qualilens
+      HF_HOME: /root/.cache/huggingface
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - hf_cache:/root/.cache/huggingface
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    restart: unless-stopped
+
+  dagster:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: qualilens_dagster
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgrespassword@db:5432/qualilens
+      DOCKER_DATABASE_URL: postgresql://postgres:postgrespassword@db:5432/qualilens
+      DAGSTER_HOME: /opt/dagster/dagster_home
+      HF_HOME: /root/.cache/huggingface
+      SYNTHETIC_SEED: "42"
+      INCREMENTAL_BATCH_SIZE: "500"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./backend:/app
+      - ./backend/dagster.yaml:/opt/dagster/dagster_home/dagster.yaml:ro
+      - dagster_home:/opt/dagster/dagster_home
+      - hf_cache:/root/.cache/huggingface
+    depends_on:
+      db:
+        condition: service_healthy
+    command: dagster dev -h 0.0.0.0 -p 3000 -m dagster_pipeline.definitions
     restart: unless-stopped
 
 volumes:
   postgres_data:
+  dagster_home:
+  hf_cache:
