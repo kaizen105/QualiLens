@@ -68,7 +68,10 @@ class ComplaintState(TypedDict):
     initial_severity: Optional[str]
     priority: Optional[str]
 
-    # AI Co-Pilot Preliminary Risk Assessment
+    # AI Co-Pilot Preliminary Risk Assessment & Deterministic QA Grounding
+    complaint_category: Optional[str]
+    qa_signals: Optional[Dict[str, Any]]
+    qa_assessment: Optional[Dict[str, Any]]
     risk_severity: Optional[str]
     recommended_action: Optional[str]
     risk_rationale: Optional[str]

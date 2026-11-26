@@ -8,10 +8,12 @@ from pydantic import BaseModel
 from app.graph.extraction_schemas import (
     ComplaintExtractionEnvelope,
     EditDeltaExtraction,
-    RiskAssessmentOutput,
+    QASignalProposal,
     RouteOutput,
     SOURCE_FACT_FIELDS,
 )
+from app.qa.risk_rubric import evaluate_qa_risk
+from app.qa.taxonomy import classify_complaint
 from app.graph.grounding import (
     compute_completeness_check,
     detect_prompt_injection,
@@ -70,6 +72,9 @@ _SYSTEM_STATE_KEYS = {
     "field_evidence",
     "unverified_candidates",
     "model_interpretations",
+    "qa_signals",
+    "qa_assessment",
+    "complaint_category",
 }
 
 
@@ -397,10 +402,46 @@ def merge_state_node(state: ComplaintState) -> dict:
     return updates
 
 
+def _verify_llm_signals_against_text(
+    proposal: QASignalProposal,
+    verified_text: str,
+) -> Dict[str, bool]:
+    """
+    Accepts LLM boolean signal proposals only when supported by a matching verbatim quote
+    in verified text; unquoted/unmatched LLM-only signals are suppressed so deterministic
+    keyword/fact rules govern safely.
+    """
+    norm_source = " ".join((verified_text or "").lower().split())
+    signal_fields = (
+        "contamination_or_foreign_matter",
+        "sterility_or_closure_compromised",
+        "mixup_or_mislabeling",
+        "tampering_or_counterfeit",
+        "adverse_event_or_patient_harm",
+        "stability_or_physical_change",
+        "physical_dosage_defect",
+        "packaging_label_legibility",
+        "cold_chain_or_storage_excursion",
+        "logistics_transit_damage",
+        "documentation_inquiry",
+        "multi_unit_or_systemic_scope",
+    )
+    accepted: Dict[str, bool] = {}
+    for sig in signal_fields:
+        if not getattr(proposal, sig, False):
+            accepted[sig] = False
+            continue
+        quote = (proposal.signal_evidence_quotes or {}).get(sig)
+        if quote and quote.strip() and " ".join(quote.strip().lower().split()) in norm_source:
+            accepted[sig] = True
+        else:
+            accepted[sig] = False
+    return accepted
+
+
 def risk_assessment_node(state: ComplaintState) -> dict:
     """
-    Node 4: Preliminary AI Risk Assessment.
-    On failure after successful extraction, marks risk as Unavailable and records a warning.
+    Node 4: Explainable Deterministic QA Classification & Preliminary Risk Assessment.
     """
     if state.get("error"):
         return {}
@@ -408,48 +449,73 @@ def risk_assessment_node(state: ComplaintState) -> dict:
     current_context = _clean_state_for_prompt(state)
     user_prompt = RISK_USER_PROMPT.format(current_state=current_context)
 
-    risk_out, telemetry, err = _invoke_validated_llm(
+    verified_text_parts = [
+        str(state.get("complaint_description") or ""),
+        str(state.get("product_name") or ""),
+    ]
+    verified_text = " ".join(p for p in verified_text_parts if p).strip()
+
+    signal_out, telemetry, err = _invoke_validated_llm(
         node_name="risk_assessment_node",
         system_prompt=RISK_SYSTEM_PROMPT,
         user_prompt=user_prompt,
-        schema=RiskAssessmentOutput,
+        schema=QASignalProposal,
         existing_telemetry=state.get("telemetry"),
     )
-    if err is not None or risk_out is None:
-        logger.warning("risk_assessment_node failed after extraction: %s", err)
-        warnings = list(state.get("warnings") or [])
-        warnings.append("Risk assessment unavailable due to an AI service error.")
-        interpretations = dict(state.get("model_interpretations") or {})
-        interpretations["risk_assessment"] = {
-            "risk_severity": "Unavailable",
-            "recommended_action": RISK_UNAVAILABLE_ACTION,
-            "risk_rationale": RISK_UNAVAILABLE_RATIONALE,
-            "source": "fallback_unavailable",
-        }
-        return {
-            "risk_severity": "Unavailable",
-            "recommended_action": RISK_UNAVAILABLE_ACTION,
-            "risk_rationale": RISK_UNAVAILABLE_RATIONALE,
-            "model_interpretations": interpretations,
-            "warnings": warnings,
-            "telemetry": telemetry,
-        }
+
+    warnings = list(state.get("warnings") or [])
+    signal_llm_degraded = err is not None or signal_out is None
+
+    if signal_llm_degraded:
+        logger.warning("risk_assessment_node signal LLM failed; running deterministic rubric fallback: %s", err)
+        warnings.append("AI signal enrichment unavailable; deterministic QA risk rubric evaluated from verified text only.")
+        llm_signals: Dict[str, bool] = {}
+        proposed_category: Optional[str] = None
+    else:
+        llm_signals = _verify_llm_signals_against_text(signal_out, verified_text)
+        proposed_category = signal_out.proposed_category
+
+    classification = classify_complaint(
+        verified_text=verified_text,
+        llm_signals=llm_signals,
+        proposed_category=proposed_category,
+    )
+
+    state_for_rubric = dict(state)
+    state_for_rubric["warnings"] = warnings
+    qa_result = evaluate_qa_risk(
+        state=state_for_rubric,
+        classification=classification,
+        signal_llm_degraded=signal_llm_degraded,
+    )
 
     interpretations = dict(state.get("model_interpretations") or {})
-    interpretations["risk_assessment"] = {
-        "risk_severity": risk_out.risk_severity,
-        "recommended_action": risk_out.recommended_action,
-        "risk_rationale": risk_out.risk_rationale,
-        "source": "llm_inferred",
-        "note": "AI-suggested preliminary triage only; not a deterministic QA rubric.",
+    if proposed_category:
+        interpretations["llm_proposed_category"] = {
+            "value": proposed_category,
+            "source": "llm_inferred",
+        }
+    interpretations["deterministic_qa_triage"] = {
+        "category_code": qa_result["complaint_category"],
+        "risk_severity": qa_result["risk_severity"],
+        "source": "deterministic_qa_rubric",
+        "note": "Deterministic preliminary QA triage; subject to human QA review.",
     }
-    return {
-        "risk_severity": risk_out.risk_severity,
-        "recommended_action": risk_out.recommended_action,
-        "risk_rationale": risk_out.risk_rationale,
+
+    updates: Dict[str, Any] = {
+        "complaint_category": qa_result["complaint_category"],
+        "complaint_type": qa_result["complaint_type"],
+        "qa_signals": classification.verified_signals,
+        "qa_assessment": qa_result["qa_assessment"],
+        "risk_severity": qa_result["risk_severity"],
+        "recommended_action": qa_result["recommended_action"],
+        "risk_rationale": qa_result["risk_rationale"],
         "model_interpretations": interpretations,
         "telemetry": telemetry,
     }
+    if warnings:
+        updates["warnings"] = warnings
+    return updates
 
 
 def completeness_check_node(state: ComplaintState) -> dict:

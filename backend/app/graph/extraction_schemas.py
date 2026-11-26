@@ -127,7 +127,7 @@ class EditDeltaExtraction(BaseModel):
 
 
 class RiskAssessmentOutput(BaseModel):
-    """Validated AI-suggested preliminary risk assessment (not a deterministic QA rubric)."""
+    """Legacy schema retained for reference; Phase 4 uses QASignalProposal + deterministic rubric."""
     model_config = ConfigDict(extra="forbid")
 
     risk_severity: Literal["Minor", "Major", "Critical"]
@@ -142,3 +142,26 @@ class RiskAssessmentOutput(BaseModel):
             if mapped:
                 return mapped
         return value
+
+
+class QASignalProposal(BaseModel):
+    """
+    LLM-proposed defect and safety signals for deterministic QA classification and scoring.
+    The LLM does NOT assign final risk severity or disposition.
+    """
+    model_config = ConfigDict(extra="forbid")
+
+    proposed_category: Optional[str] = None
+    contamination_or_foreign_matter: bool = False
+    sterility_or_closure_compromised: bool = False
+    mixup_or_mislabeling: bool = False
+    tampering_or_counterfeit: bool = False
+    adverse_event_or_patient_harm: bool = False
+    stability_or_physical_change: bool = False
+    physical_dosage_defect: bool = False
+    packaging_label_legibility: bool = False
+    cold_chain_or_storage_excursion: bool = False
+    logistics_transit_damage: bool = False
+    documentation_inquiry: bool = False
+    multi_unit_or_systemic_scope: bool = False
+    signal_evidence_quotes: Dict[str, str] = Field(default_factory=dict)
