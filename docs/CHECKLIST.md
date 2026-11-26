@@ -1,0 +1,64 @@
+# QualiLens Master Development Checklist
+
+Status legend:
+- `done`: Implemented and verified.
+- `partial`: Partially implemented or verified only under mocked conditions.
+- `blocked`: Blocked by external dependency / credential / missing prerequisite.
+- `deferred`: Out of scope for current phase; scheduled for a later phase.
+- `todo`: Not yet started.
+
+---
+
+## Phase 1: Fail Loudly & Core Reliability Fixes
+- [x] `done` Typed `PipelineError` and `LLMTelemetryEntry` in `ComplaintState` (`backend/app/graph/state.py`)
+- [x] `done` Short-circuit LangGraph to `END` when critical routing/extraction error occurs (`backend/app/graph/graph.py`)
+- [x] `done` Stop swallowing errors in `nodes.py`; fixed constant failure `chat_reply` strings (`backend/app/graph/nodes.py`)
+- [x] `done` Partial-failure policy: return extracted fields + `warnings` + `risk_severity="Unavailable"` when post-extraction nodes fail (`backend/app/graph/nodes.py`)
+- [x] `done` Real `fallback_model` retry, typed exceptions, env-configurable models, and latency/token telemetry (`backend/app/services/llm_client.py`)
+- [x] `done` Remove unused `get_db` dependency from `POST /api/complaints/message` (`backend/app/api/routes.py`)
+- [x] `done` Chunked streaming upload size limit (`MAX_UPLOAD_MB`, default 10 MB -> `413 FILE_TOO_LARGE`) (`backend/app/api/routes.py`)
+- [x] `done` Extension + magic-byte validation (`415 UNSUPPORTED_MEDIA_TYPE`), UTF-8 check (`400 INVALID_FILE_CONTENT`) (`backend/app/api/routes.py`)
+- [x] `done` Scanned PDF (`422 SCANNED_PDF_UNSUPPORTED` below `MIN_PDF_TEXT_CHARS=50`), encrypted PDF (`422 PDF_ENCRYPTED`), corrupt PDF (`422 PDF_CORRUPT`) (`backend/app/api/routes.py`)
+- [x] `done` Restrict CORS via `CORS_ALLOWED_ORIGINS` (`backend/app/main.py`)
+- [x] `done` Remove `str(e)` / `traceback.print_exc()` leak in `save_complaint` (`backend/app/api/routes.py`)
+- [x] `done` Add `backend/requirements-dev.txt` (`pytest`, `httpx`, `reportlab`) and `backend/pytest.ini`
+- [x] `partial` Mocked unit & API reliability test suite (`30` tests passing with MOCKED LLM; live Groq & live Postgres still require live verification)
+- [ ] `deferred` `.eml` RFC 822 / MIME header & attachment parsing (currently plain-text UTF-8 only)
+
+## Phase 2: Backend Engineering (Deferred / Next)
+- [ ] `deferred` Pydantic request body validation on `POST /api/complaints/{id}/save` (`ComplaintRecordSchema`)
+- [ ] `deferred` Align SQLAlchemy date columns vs Pydantic `Optional[date]` (`complaints` table)
+- [ ] `deferred` Replace mocked `GET /api/complaints/{id}` with real DB query
+- [ ] `deferred` Implement `GET /api/complaints` listing with pagination, filtering, and search
+- [ ] `deferred` Database indexes, uniqueness constraints, and Alembic migrations
+- [ ] `deferred` Fix Pydantic v2 `ConfigDict` deprecation warning in `backend/app/models/schemas.py`
+
+## Phase 3: AI Engineering & LangGraph (Remaining)
+- [ ] `deferred` Native Pydantic structured outputs (replace regex `parse_llm_json`)
+- [ ] `deferred` Prompt injection delimiters (`<document_content>`) and system/user role separation
+- [ ] `deferred` Evidence grounding: page numbers, bounding boxes, and verbatim quote citations
+- [ ] `deferred` Full-state null-overwrite protection on `new` / `document` extraction
+
+## Phase 4: Pharmaceutical QA & Regulatory Grounding
+- [ ] `todo` Standardized complaint taxonomy (e.g., MedDRA / defect categories)
+- [ ] `todo` Deterministic risk scoring matrix (replacing LLM-invented severity)
+- [ ] `todo` Batch/product master traceability & CAPA workflow scaffolding
+- [ ] `todo` Append-only audit trail table
+
+## Phase 5: Synthetic Data & Data Engineering
+- [ ] `todo` 50,000 synthetic complaint dataset generator
+- [ ] `todo` PostgreSQL `pgvector` extension & embedding pipeline
+- [ ] `todo` Dagster asset orchestration & deduplication
+
+## Phase 6: AI Evaluation & Analytics
+- [ ] `todo` Golden benchmark dataset & field-level precision/recall evaluator
+- [ ] `todo` Grounding, schema validity, latency, and cost dashboards
+
+## Phase 7: Frontend & UX
+- [ ] `deferred` Surface structured `detail.message` & `warnings` in `CopilotChat.jsx`
+- [ ] `deferred` Wire orphaned `FileUploadZone.jsx` & add complaint history registry view
+- [ ] `deferred` Remove unused `Loader2` import in `CopilotChat.jsx`
+
+## Phase 8: Testing, Security & Deployment
+- [ ] `todo` Authentication & RBAC (JWT)
+- [ ] `todo` Frontend component test suite (`vitest`) & CI/CD pipeline

@@ -1,0 +1,159 @@
+import json
+from unittest.mock import MagicMock
+
+from app.graph import nodes
+from app.graph.graph import complaint_graph
+from app.services.llm_client import LLMResult, LLMUnavailableError
+
+
+def _llm_result(content: str, model: str = "llama-3.1-8b-instant") -> LLMResult:
+    return LLMResult(
+        content=content,
+        model=model,
+        fallback_used=False,
+        latency_ms=12.5,
+        prompt_tokens=10,
+        completion_tokens=5,
+        total_tokens=15,
+    )
+
+
+def test_graph_halts_on_router_llm_failure_MOCKED(monkeypatch):
+    mock_call = MagicMock(side_effect=LLMUnavailableError("Groq down"))
+    monkeypatch.setattr(nodes, "call_llm_with_telemetry", mock_call)
+
+    result = complaint_graph.invoke({"raw_input": "Apollo Pharmacy reported discoloured capsules."})
+
+    assert result.get("error") is not None
+    assert result["error"]["code"] == "LLM_UNAVAILABLE"
+    assert result["error"]["node"] == "route_input_node"
+    assert result["chat_reply"] == nodes.ERROR_REPLY_ROUTING
+    assert "processed your request" not in result["chat_reply"].lower()
+    assert mock_call.call_count == 1
+
+
+def test_graph_halts_on_extraction_failure_MOCKED(monkeypatch):
+    mock_call = MagicMock(
+        side_effect=[
+            _llm_result('{"input_type": "new"}'),
+            LLMUnavailableError("Groq down during extraction"),
+        ]
+    )
+    monkeypatch.setattr(nodes, "call_llm_with_telemetry", mock_call)
+
+    result = complaint_graph.invoke({"raw_input": "Apollo Pharmacy reported discoloured capsules."})
+
+    assert result.get("error") is not None
+    assert result["error"]["code"] == "LLM_UNAVAILABLE"
+    assert result["error"]["node"] == "extract_new_complaint_node"
+    assert result["chat_reply"] == nodes.ERROR_REPLY_EXTRACTION
+    assert mock_call.call_count == 2
+
+
+def test_graph_halts_on_edit_delta_failure_MOCKED(monkeypatch):
+    mock_call = MagicMock(
+        side_effect=[
+            _llm_result('{"input_type": "edit"}'),
+            LLMUnavailableError("Groq down during edit"),
+        ]
+    )
+    monkeypatch.setattr(nodes, "call_llm_with_telemetry", mock_call)
+
+    result = complaint_graph.invoke(
+        {
+            "raw_input": "Actually the batch is BMX999",
+            "product_name": "Amoxicillin",
+            "batch_lot_number": "OLD123",
+        }
+    )
+
+    assert result.get("error") is not None
+    assert result["error"]["node"] == "extract_edit_delta_node"
+    assert result["chat_reply"] == nodes.ERROR_REPLY_EDIT
+    assert result["batch_lot_number"] == "OLD123"
+    assert mock_call.call_count == 2
+
+
+def test_graph_partial_failure_risk_and_completeness_returns_fields_and_warnings_MOCKED(monkeypatch):
+    extracted_payload = {
+        "complaint_source": "Apollo Pharmacy",
+        "customer_name": "Apollo Pharmacy",
+        "product_name": "Amoxicillin Capsules",
+        "product_strength_grade": "500mg",
+        "batch_lot_number": "AMX240602",
+        "manufacturing_date": "2026-03-01",
+        "expiry_date": "2028-02-01",
+        "quantity_affected": 4,
+        "quantity_unit": "bottles",
+        "complaint_type": "Product Defect - Discoloration",
+        "complaint_date": "2026-08-11",
+        "complaint_description": "Discoloured capsules in 4 bottles.",
+    }
+    mock_call = MagicMock(
+        side_effect=[
+            _llm_result('{"input_type": "new"}'),
+            _llm_result(json.dumps(extracted_payload)),
+            LLMUnavailableError("Risk node LLM down"),
+            LLMUnavailableError("Completeness node LLM down"),
+            LLMUnavailableError("Reply node LLM down"),
+        ]
+    )
+    monkeypatch.setattr(nodes, "call_llm_with_telemetry", mock_call)
+
+    result = complaint_graph.invoke({"raw_input": "Apollo Pharmacy reported discoloured capsules."})
+
+    assert result.get("error") is None
+    assert result["product_name"] == "Amoxicillin Capsules"
+    assert result["batch_lot_number"] == "AMX240602"
+    assert result["risk_severity"] == "Unavailable"
+    assert result["recommended_action"] == nodes.RISK_UNAVAILABLE_ACTION
+    assert result["completeness_check"] is None
+    assert result["chat_reply"] == nodes.WARNING_REPLY_GENERATION_FAILED
+    assert len(result["warnings"]) == 3
+
+
+def test_graph_happy_path_new_complaint_and_telemetry_MOCKED(monkeypatch):
+    extracted_payload = {
+        "complaint_source": "Apollo Pharmacy",
+        "customer_name": "Apollo Pharmacy",
+        "product_name": "Amoxicillin Capsules",
+        "product_strength_grade": "500mg",
+        "batch_lot_number": "AMX240602",
+        "manufacturing_date": "2026-03-01",
+        "expiry_date": "2028-02-01",
+        "quantity_affected": 4,
+        "quantity_unit": "bottles",
+        "complaint_type": "Product Defect - Discoloration",
+        "complaint_date": "2026-08-11",
+        "complaint_description": "Discoloured capsules in 4 bottles.",
+    }
+    risk_payload = {
+        "risk_severity": "Major",
+        "recommended_action": "Quarantine batch and investigate",
+        "risk_rationale": "Discoloration may indicate stability failure.",
+    }
+    completeness_payload = {
+        "is_complete": True,
+        "missing_fields": [],
+        "note": "All critical fields present.",
+    }
+    mock_call = MagicMock(
+        side_effect=[
+            _llm_result('{"input_type": "new"}'),
+            _llm_result(json.dumps(extracted_payload)),
+            _llm_result(json.dumps(risk_payload)),
+            _llm_result(json.dumps(completeness_payload)),
+            _llm_result("Extracted Apollo Pharmacy complaint for Amoxicillin Capsules."),
+        ]
+    )
+    monkeypatch.setattr(nodes, "call_llm_with_telemetry", mock_call)
+
+    result = complaint_graph.invoke({"raw_input": "Apollo Pharmacy reported discoloured capsules."})
+
+    assert result.get("error") is None
+    assert result.get("warnings") is None
+    assert result["product_name"] == "Amoxicillin Capsules"
+    assert result["risk_severity"] == "Major"
+    assert result["completeness_check"]["is_complete"] is True
+    assert "Apollo Pharmacy" in result["chat_reply"]
+    assert len(result["telemetry"]) == 5
