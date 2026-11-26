@@ -25,22 +25,24 @@ class ComplaintState(TypedDict):
     LangGraph State TypedDict for the Complaint Management workflow.
     """
     # --- System / Input ---
-    # The raw message or extracted document text provided by the user
     raw_input: Optional[str]
-    # Classified type: "new", "edit", or "document"
     input_type: Optional[str]
 
     # --- System / Output ---
-    # The final natural language message the bot sends to the user
     chat_reply: Optional[str]
-    # Structured error if a critical step (routing/extraction) failed
     error: Optional[PipelineError]
-    # Non-fatal warnings (e.g., risk or completeness unavailable after extraction succeeded)
     warnings: Optional[List[str]]
-    # Per-node LLM telemetry captured during this invocation
     telemetry: Optional[List[LLMTelemetryEntry]]
 
-    # Internal: Tracks delta updates during an edit flow before merging
+    # --- Provenance & Separation of Facts vs. Interpretations ---
+    # Per-field evidence status: verified | missing_evidence | unverified_quote | not_mentioned
+    field_evidence: Optional[Dict[str, Dict[str, Any]]]
+    # Quarantined extracted candidates whose quotes were missing or did not match source text
+    unverified_candidates: Optional[Dict[str, Dict[str, Any]]]
+    # Model-assigned interpretations (complaint_type, preliminary risk_assessment) kept separate from source facts
+    model_interpretations: Optional[Dict[str, Any]]
+
+    # Internal: Tracks verified/quarantined delta updates during an edit flow before merging
     _delta: Optional[Dict[str, Any]]
 
     # --- Complaint Record Fields ---
@@ -66,10 +68,10 @@ class ComplaintState(TypedDict):
     initial_severity: Optional[str]
     priority: Optional[str]
 
-    # AI Co-Pilot Risk Assessment
+    # AI Co-Pilot Preliminary Risk Assessment
     risk_severity: Optional[str]
     recommended_action: Optional[str]
     risk_rationale: Optional[str]
 
-    # Completeness Checker
+    # Deterministic Completeness Checker
     completeness_check: Optional[Dict[str, Any]]

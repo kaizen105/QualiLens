@@ -117,8 +117,8 @@ def _extract_pdf_text(pdf_bytes: bytes) -> str:
             ),
         ) from exc
 
-    extracted_text = "\n".join(extracted_pages)
-    non_whitespace_count = len("".join(extracted_text.split()))
+    extracted_text_raw = "\n".join(extracted_pages)
+    non_whitespace_count = len("".join(extracted_text_raw.split()))
     if non_whitespace_count < _get_min_pdf_text_chars():
         raise HTTPException(
             status_code=422,
@@ -127,7 +127,10 @@ def _extract_pdf_text(pdf_bytes: bytes) -> str:
                 "PDF contains insufficient extractable text (likely a scanned document). OCR is not supported.",
             ),
         )
-    return extracted_text
+    return "\n".join(
+        f"[PAGE {page_num}]\n{page_text}"
+        for page_num, page_text in enumerate(extracted_pages, start=1)
+    )
 
 
 def _extract_text_upload(file_bytes: bytes) -> str:
