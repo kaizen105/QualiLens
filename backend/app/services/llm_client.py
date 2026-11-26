@@ -57,8 +57,6 @@ class LLMResult:
     total_tokens: Optional[int] = None
 
 
-# Initialize the Groq client
-# It automatically reads the GROQ_API_KEY environment variable if not passed explicitly.
 try:
     _api_key = os.getenv("GROQ_API_KEY")
     client = Groq(api_key=_api_key) if _api_key else None
@@ -82,6 +80,22 @@ def _get_default_timeout() -> float:
         return 30.0
 
 
+def _is_unsupported_json_mode_error(exc: Exception) -> bool:
+    """
+    Returns True only when Groq returns HTTP 400 specifically indicating that
+    response_format / json_object mode is unsupported by the target model.
+    """
+    if not isinstance(exc, APIStatusError):
+        return False
+    if getattr(exc, "status_code", None) != 400:
+        return False
+    msg = str(exc).lower()
+    body = getattr(exc, "body", None)
+    body_str = str(body).lower() if body is not None else ""
+    combined = f"{msg} {body_str}"
+    return "response_format" in combined or "json_object" in combined or "json mode" in combined
+
+
 def _map_groq_exception(exc: Exception) -> tuple[LLMCallError, bool]:
     """Maps Groq SDK exceptions to typed LLMCallError subclasses and retryability."""
     if isinstance(exc, LLMCallError):
@@ -103,14 +117,44 @@ def _map_groq_exception(exc: Exception) -> tuple[LLMCallError, bool]:
     return LLMUnavailableError(f"Failed to communicate with LLM provider: {type(exc).__name__}"), True
 
 
-def _invoke_single_model(prompt: str, model_name: str, timeout: float) -> LLMResult:
+def _build_messages(prompt: str, system_prompt: Optional[str]) -> list[dict[str, str]]:
+    messages: list[dict[str, str]] = []
+    if system_prompt:
+        messages.append({"role": "system", "content": system_prompt})
+    messages.append({"role": "user", "content": prompt})
+    return messages
+
+
+def _invoke_single_model(
+    prompt: str,
+    model_name: str,
+    timeout: float,
+    system_prompt: Optional[str] = None,
+    json_mode: bool = False,
+) -> LLMResult:
+    messages = _build_messages(prompt, system_prompt)
+    kwargs: dict = {
+        "messages": messages,
+        "model": model_name,
+        "temperature": 0.0,
+        "timeout": timeout,
+    }
+    if json_mode:
+        kwargs["response_format"] = {"type": "json_object"}
+
     start = time.perf_counter()
-    response = client.chat.completions.create(
-        messages=[{"role": "user", "content": prompt}],
-        model=model_name,
-        temperature=0.0,
-        timeout=timeout,
-    )
+    try:
+        response = client.chat.completions.create(**kwargs)
+    except APIStatusError as exc:
+        if json_mode and _is_unsupported_json_mode_error(exc):
+            logger.warning(
+                "Model '%s' rejected response_format json_object; retrying once without response_format.",
+                model_name,
+            )
+            kwargs.pop("response_format", None)
+            response = client.chat.completions.create(**kwargs)
+        else:
+            raise
     latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
 
     choices = getattr(response, "choices", None)
@@ -141,9 +185,13 @@ def call_llm_with_telemetry(
     model: Optional[str] = None,
     fallback_model: Optional[str] = None,
     timeout: Optional[float] = None,
+    system_prompt: Optional[str] = None,
+    json_mode: bool = False,
 ) -> LLMResult:
     """
-    Calls the Groq API with primary/fallback retry logic and captures latency/token telemetry.
+    Calls the Groq API with primary/fallback retry logic, optional system role separation,
+    optional JSON mode (with narrow fallback only on unsupported-json-mode 400),
+    and latency/token telemetry capture.
     """
     if not client:
         raise LLMConfigurationError("Groq client is not initialized. Check your GROQ_API_KEY.")
@@ -153,7 +201,13 @@ def call_llm_with_telemetry(
     effective_timeout = _get_default_timeout() if timeout is None else timeout
 
     try:
-        return _invoke_single_model(prompt, primary, effective_timeout)
+        return _invoke_single_model(
+            prompt,
+            primary,
+            effective_timeout,
+            system_prompt=system_prompt,
+            json_mode=json_mode,
+        )
     except Exception as primary_exc:
         mapped_err, retryable = _map_groq_exception(primary_exc)
         if not retryable or not fallback or fallback == primary:
@@ -166,7 +220,13 @@ def call_llm_with_telemetry(
             fallback,
         )
         try:
-            result = _invoke_single_model(prompt, fallback, effective_timeout)
+            result = _invoke_single_model(
+                prompt,
+                fallback,
+                effective_timeout,
+                system_prompt=system_prompt,
+                json_mode=json_mode,
+            )
             result.fallback_used = True
             return result
         except Exception as fallback_exc:
@@ -178,8 +238,16 @@ def call_llm(
     prompt: str,
     model: Optional[str] = None,
     fallback_model: Optional[str] = None,
+    system_prompt: Optional[str] = None,
+    json_mode: bool = False,
 ) -> str:
     """
     Backward-compatible wrapper returning only the text content from call_llm_with_telemetry.
     """
-    return call_llm_with_telemetry(prompt, model=model, fallback_model=fallback_model).content
+    return call_llm_with_telemetry(
+        prompt,
+        model=model,
+        fallback_model=fallback_model,
+        system_prompt=system_prompt,
+        json_mode=json_mode,
+    ).content
