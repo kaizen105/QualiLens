@@ -9,3 +9,4 @@ groq
 pymupdf
 python-multipart
 python-dotenv
+alembic
