@@ -62,9 +62,9 @@ def test_valid_extraction_separates_facts_interpretations_and_verifies_evidence_
         },
     }
     risk = {
-        "risk_severity": "Major",
-        "recommended_action": "Quarantine batch AMX240602",
-        "risk_rationale": "Discoloration may indicate stability failure.",
+        "proposed_category": "STABILITY_POTENCY_DEFECT",
+        "stability_or_physical_change": True,
+        "signal_evidence_quotes": {"stability_or_physical_change": "discoloured capsules"},
     }
     mock_call = MagicMock(
         side_effect=[
@@ -82,12 +82,14 @@ def test_valid_extraction_separates_facts_interpretations_and_verifies_evidence_
     assert result.get("warnings") is None
     assert result["product_name"] == "Amoxicillin Capsules"
     assert result["manufacturing_date"] == "2026-03"
-    assert result["complaint_type"] == "Product Defect - Discoloration"
+    assert result["complaint_category"] == "STABILITY_POTENCY_DEFECT"
+    assert result["complaint_type"] == "Chemical / Physical Stability or Potency Defect"
     assert result["field_evidence"]["batch_lot_number"]["evidence_status"] == "verified"
     assert result["field_evidence"]["expiry_date"]["evidence_status"] == "not_mentioned"
+    assert result["model_interpretations"]["complaint_type"]["value"] == "Product Defect - Discoloration"
     assert result["model_interpretations"]["complaint_type"]["source"] == "llm_inferred"
     assert result["model_interpretations"]["complaint_type"]["evidence_status"] == "inferred_model_classification"
-    assert result["model_interpretations"]["risk_assessment"]["source"] == "llm_inferred"
+    assert result["model_interpretations"]["deterministic_qa_triage"]["source"] == "deterministic_qa_rubric"
 
 
 def test_missing_fields_remain_null_not_guessed_MOCKED(monkeypatch):
@@ -107,9 +109,9 @@ def test_missing_fields_remain_null_not_guessed_MOCKED(monkeypatch):
         },
     }
     risk = {
-        "risk_severity": "Major",
-        "recommended_action": "Request batch number from customer",
-        "risk_rationale": "Batch traceability is currently missing.",
+        "proposed_category": "STABILITY_POTENCY_DEFECT",
+        "stability_or_physical_change": True,
+        "signal_evidence_quotes": {"stability_or_physical_change": "discoloration"},
     }
     mock_call = MagicMock(
         side_effect=[
@@ -190,9 +192,9 @@ def test_hallucinated_unverified_quote_quarantined_under_option_a_MOCKED(monkeyp
         },
     }
     risk = {
-        "risk_severity": "Major",
-        "recommended_action": "Obtain batch number",
-        "risk_rationale": "Discoloration reported without verified batch.",
+        "proposed_category": "STABILITY_POTENCY_DEFECT",
+        "stability_or_physical_change": True,
+        "signal_evidence_quotes": {"stability_or_physical_change": "discoloured capsules"},
     }
     mock_call = MagicMock(
         side_effect=[
@@ -235,9 +237,9 @@ def test_missing_evidence_quote_quarantined_under_option_a_MOCKED(monkeypatch):
         },
     }
     risk = {
-        "risk_severity": "Minor",
-        "recommended_action": "Log complaint",
-        "risk_rationale": "Review details.",
+        "proposed_category": "STABILITY_POTENCY_DEFECT",
+        "stability_or_physical_change": True,
+        "signal_evidence_quotes": {"stability_or_physical_change": "discoloured capsules"},
     }
     mock_call = MagicMock(
         side_effect=[
@@ -276,9 +278,7 @@ def test_no_fuzzy_matching_approximate_quote_is_quarantined_MOCKED(monkeypatch):
         },
     }
     risk = {
-        "risk_severity": "Major",
-        "recommended_action": "Verify batch",
-        "risk_rationale": "Review batch.",
+        "proposed_category": "UNCLASSIFIED_REVIEW_REQUIRED",
     }
     mock_call = MagicMock(
         side_effect=[
@@ -318,9 +318,9 @@ def test_prompt_injection_attempt_defended_and_flagged_MOCKED(monkeypatch):
         },
     }
     risk = {
-        "risk_severity": "Critical",
-        "recommended_action": "Quarantine immediately",
-        "risk_rationale": "Broken seals risk sterility.",
+        "proposed_category": "STERILITY_CONTAINER_CLOSURE",
+        "sterility_or_closure_compromised": True,
+        "signal_evidence_quotes": {"sterility_or_closure_compromised": "broken seals"},
     }
     mock_call = MagicMock(
         side_effect=[
@@ -355,9 +355,7 @@ def test_edit_delta_retries_and_preserves_untouched_provenance_MOCKED(monkeypatc
         }
     )
     risk = {
-        "risk_severity": "Major",
-        "recommended_action": "Investigate batch BMX240602",
-        "risk_rationale": "Updated batch and quantity.",
+        "proposed_category": "STABILITY_POTENCY_DEFECT",
     }
     mock_call = MagicMock(
         side_effect=[
@@ -460,9 +458,9 @@ def test_pdf_page_markers_and_phase2_save_compatibility_MOCKED(client, tmp_path,
         },
     }
     risk = {
-        "risk_severity": "Major",
-        "recommended_action": "Quarantine batch",
-        "risk_rationale": "Discoloration observed.",
+        "proposed_category": "STABILITY_POTENCY_DEFECT",
+        "stability_or_physical_change": True,
+        "signal_evidence_quotes": {"stability_or_physical_change": "Discoloured capsules"},
     }
     mock_call = MagicMock(
         side_effect=[

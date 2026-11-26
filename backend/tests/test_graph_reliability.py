@@ -118,7 +118,7 @@ def test_graph_partial_failure_risk_and_reply_returns_fields_and_warnings_MOCKED
         side_effect=[
             _llm_result('{"input_type": "new"}'),
             _llm_result(json.dumps(_valid_envelope_payload())),
-            LLMUnavailableError("Risk node LLM down"),
+            LLMUnavailableError("Risk signal LLM down"),
             LLMUnavailableError("Reply node LLM down"),
         ]
     )
@@ -129,25 +129,28 @@ def test_graph_partial_failure_risk_and_reply_returns_fields_and_warnings_MOCKED
     assert result.get("error") is None
     assert result["product_name"] == "Amoxicillin Capsules"
     assert result["batch_lot_number"] == "AMX240602"
-    assert result["risk_severity"] == "Unavailable"
-    assert result["recommended_action"] == nodes.RISK_UNAVAILABLE_ACTION
+    # Phase 4 Decision 2: deterministic rubric runs on verified text when signal LLM fails
+    assert result["risk_severity"] == "Major"
+    assert result["complaint_category"] == "STABILITY_POTENCY_DEFECT"
+    assert result["qa_assessment"]["signal_source"] == "deterministic_only_degraded_llm"
     assert result["completeness_check"]["is_complete"] is True
     assert result["chat_reply"] == nodes.WARNING_REPLY_GENERATION_FAILED
     assert len(result["warnings"]) == 2
+    assert any("signal enrichment unavailable" in w.lower() for w in result["warnings"])
     assert mock_call.call_count == 4
 
 
 def test_graph_happy_path_new_complaint_and_telemetry_MOCKED(monkeypatch):
-    risk_payload = {
-        "risk_severity": "Major",
-        "recommended_action": "Quarantine batch and investigate",
-        "risk_rationale": "Discoloration may indicate stability failure.",
+    qa_signal_payload = {
+        "proposed_category": "STABILITY_POTENCY_DEFECT",
+        "stability_or_physical_change": True,
+        "signal_evidence_quotes": {"stability_or_physical_change": "Discoloured capsules"},
     }
     mock_call = MagicMock(
         side_effect=[
             _llm_result('{"input_type": "new"}'),
             _llm_result(json.dumps(_valid_envelope_payload())),
-            _llm_result(json.dumps(risk_payload)),
+            _llm_result(json.dumps(qa_signal_payload)),
             _llm_result("Extracted Apollo Pharmacy complaint for Amoxicillin Capsules."),
         ]
     )
@@ -159,6 +162,7 @@ def test_graph_happy_path_new_complaint_and_telemetry_MOCKED(monkeypatch):
     assert result.get("warnings") is None
     assert result["product_name"] == "Amoxicillin Capsules"
     assert result["risk_severity"] == "Major"
+    assert result["complaint_category"] == "STABILITY_POTENCY_DEFECT"
     assert result["completeness_check"]["is_complete"] is True
     assert "Apollo Pharmacy" in result["chat_reply"]
     assert len(result["telemetry"]) == 4

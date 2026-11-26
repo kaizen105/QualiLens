@@ -47,10 +47,14 @@ Status legend:
 - [x] `partial` Mocked extraction, schema-validation, quarantine, injection, retry, and save-compatibility test suite (`12` new Phase 3 tests passing with MOCKED LLM; live Groq verification pending)
 
 ## Phase 4: Pharmaceutical QA & Regulatory Grounding
-- [ ] `todo` Standardized complaint taxonomy (e.g., MedDRA / defect categories)
-- [ ] `todo` Deterministic risk scoring matrix (replacing LLM-invented severity)
-- [ ] `todo` Batch/product master traceability & CAPA workflow scaffolding
-- [ ] `todo` Append-only audit trail table
+- [x] `done` Canonical 11-category pharmaceutical complaint taxonomy with deterministic signal precedence (`backend/app/qa/taxonomy.py`)
+- [x] `done` Deterministic, explainable preliminary risk rubric (`evaluate_qa_risk`) handling boundaries, missing traceability, conflicting/unverified evidence, and advisory regulatory flags (`backend/app/qa/risk_rubric.py`)
+- [x] `done` MedDRA / Pharmacovigilance overlap advisory note (no bundled dictionary or MSSO license assumed) (`backend/app/qa/taxonomy.py`)
+- [x] `done` LLM proposes structured `QASignalProposal` signals only; deterministic fallback runs on verified facts + degraded-LLM warning if signal LLM fails (`backend/app/graph/nodes.py`, `backend/app/graph/prompts.py`)
+- [x] `done` Dedicated `PATCH /api/complaints/{id}/qa-review` preserving preliminary `risk_severity`/`qa_assessment`, enforcing `qa_override_reason` (`422`), computing `effective_severity`, and writing atomic `ComplaintAuditLog` entries (`backend/app/api/routes.py`, `backend/app/models/schemas.py`)
+- [x] `done` Alembic migration `0002_phase4_qa_grounding` adding QA columns with clean upgrade/downgrade (`backend/migrations/versions/0002_phase4_qa_grounding.py`)
+- [x] `partial` Deterministic rubric & QA integration tests (`11` new Phase 4 tests passing with MOCKED LLM / isolated SQLite; live Groq & live Postgres verification pending)
+- [ ] `deferred` Batch/product master traceability & full CAPA workflow module
 
 ## Phase 5: Synthetic Data & Data Engineering
 - [ ] `todo` 50,000 synthetic complaint dataset generator
