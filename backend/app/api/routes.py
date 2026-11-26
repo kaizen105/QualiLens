@@ -1,18 +1,26 @@
 import json
 import logging
 import os
-from typing import Optional
+from typing import List, Literal, Optional
 from uuid import UUID
 
 import pymupdf
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.graph.graph import complaint_graph
 from app.graph.state import ComplaintState
-from app.models.complaint import Complaint
-from app.models.schemas import ComplaintRecordSchema
+from app.models.complaint import Complaint, ComplaintAuditLog
+from app.models.schemas import (
+    ComplaintAuditLogResponse,
+    ComplaintCreate,
+    ComplaintListResponse,
+    ComplaintResponse,
+)
+from app.services.dedup import build_normalized_payload_snapshot, compute_dedup_hash
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +37,10 @@ _ERROR_STATUS_MAP = {
 }
 
 
-def _error_detail(code: str, message: str, retryable: bool = False) -> dict:
-    return {"code": code, "message": message, "retryable": retryable}
+def _error_detail(code: str, message: str, retryable: bool = False, **extra) -> dict:
+    payload = {"code": code, "message": message, "retryable": retryable}
+    payload.update(extra)
+    return payload
 
 
 def _get_max_upload_bytes() -> int:
@@ -270,30 +280,290 @@ async def process_message(
     }
 
 
-@router.post("/{complaint_id}/save", response_model=ComplaintRecordSchema)
-async def save_complaint(complaint_id: UUID, complaint_data: dict, db: Session = Depends(get_db)):
+def _orm_to_snapshot_dict(record: Complaint) -> dict:
+    return {
+        "complaint_source": record.complaint_source,
+        "customer_name": record.customer_name,
+        "product_name": record.product_name,
+        "product_strength_grade": record.product_strength_grade,
+        "batch_lot_number": record.batch_lot_number,
+        "manufacturing_date": record.manufacturing_date,
+        "expiry_date": record.expiry_date,
+        "quantity_affected": record.quantity_affected,
+        "quantity_unit": record.quantity_unit,
+        "complaint_type": record.complaint_type,
+        "complaint_date": record.complaint_date,
+        "complaint_description": record.complaint_description,
+        "initial_severity": record.initial_severity,
+        "priority": record.priority,
+        "risk_severity": record.risk_severity,
+        "recommended_action": record.recommended_action,
+        "risk_rationale": record.risk_rationale,
+        "completeness_check": record.completeness_check,
+    }
+
+
+def _serialize_audit_value(value) -> str:
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, sort_keys=True)
+    return str(value)
+
+
+@router.post("/{complaint_id}/save", response_model=ComplaintResponse)
+def save_complaint(
+    complaint_id: UUID,
+    complaint_data: ComplaintCreate,
+    db: Session = Depends(get_db),
+):
+    """
+    Validates and persists a complaint record atomically with initial audit log entries.
+    Supports idempotent retries (same ID + identical normalized payload -> 200) and
+    rejects same-ID payload conflicts or cross-ID duplicates with 409.
+    """
+    payload_dict = complaint_data.model_dump()
+
+    try:
+        existing_by_id = db.get(Complaint, complaint_id)
+    except OperationalError:
+        logger.exception("Database unavailable while checking complaint %s", complaint_id)
+        raise HTTPException(
+            status_code=503,
+            detail=_error_detail(
+                "DATABASE_UNAVAILABLE",
+                "Database is temporarily unavailable.",
+                retryable=True,
+            ),
+        )
+
+    if existing_by_id is not None:
+        incoming_snapshot = build_normalized_payload_snapshot(payload_dict)
+        existing_snapshot = build_normalized_payload_snapshot(_orm_to_snapshot_dict(existing_by_id))
+        if incoming_snapshot == existing_snapshot:
+            return existing_by_id
+        raise HTTPException(
+            status_code=409,
+            detail=_error_detail(
+                "COMPLAINT_ID_CONFLICT",
+                "A complaint with this ID already exists with a different payload.",
+                existing_complaint_id=str(existing_by_id.id),
+            ),
+        )
+
+    dedup_hash = compute_dedup_hash(
+        product_name=complaint_data.product_name,
+        batch_lot_number=complaint_data.batch_lot_number,
+        customer_name=complaint_data.customer_name,
+        complaint_source=complaint_data.complaint_source,
+        complaint_date=complaint_data.complaint_date,
+        complaint_description=complaint_data.complaint_description,
+    )
+
+    if dedup_hash is not None:
+        try:
+            duplicate = db.query(Complaint).filter(Complaint.dedup_hash == dedup_hash).first()
+        except OperationalError:
+            logger.exception("Database unavailable during duplicate check for %s", complaint_id)
+            raise HTTPException(
+                status_code=503,
+                detail=_error_detail(
+                    "DATABASE_UNAVAILABLE",
+                    "Database is temporarily unavailable.",
+                    retryable=True,
+                ),
+            )
+        if duplicate is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=_error_detail(
+                    "DUPLICATE_COMPLAINT",
+                    "A matching complaint record already exists.",
+                    existing_complaint_id=str(duplicate.id),
+                ),
+            )
+
     db_complaint = Complaint(
         id=complaint_id,
-        **{k: v for k, v in complaint_data.items() if hasattr(Complaint, k) and k != "id"},
+        status="saved",
+        dedup_hash=dedup_hash,
+        date_warnings=complaint_data.date_warnings,
+        **payload_dict,
     )
-    db_complaint.status = "saved"
-
     db.add(db_complaint)
+
+    # Atomic system-level record-creation audit events (actor='system')
+    db.add(
+        ComplaintAuditLog(
+            complaint_id=complaint_id,
+            field_name="status",
+            old_value=None,
+            new_value="saved",
+            actor="system",
+        )
+    )
+    for field_name, field_val in payload_dict.items():
+        if field_val is not None:
+            db.add(
+                ComplaintAuditLog(
+                    complaint_id=complaint_id,
+                    field_name=field_name,
+                    old_value=None,
+                    new_value=_serialize_audit_value(field_val),
+                    actor="system",
+                )
+            )
+    if complaint_data.date_warnings:
+        db.add(
+            ComplaintAuditLog(
+                complaint_id=complaint_id,
+                field_name="date_warnings",
+                old_value=None,
+                new_value=_serialize_audit_value(complaint_data.date_warnings),
+                actor="system",
+            )
+        )
+
     try:
         db.commit()
         db.refresh(db_complaint)
-    except Exception:
+    except IntegrityError:
+        db.rollback()
+        if dedup_hash is not None:
+            existing_dup = db.query(Complaint).filter(Complaint.dedup_hash == dedup_hash).first()
+            if existing_dup is not None:
+                raise HTTPException(
+                    status_code=409,
+                    detail=_error_detail(
+                        "DUPLICATE_COMPLAINT",
+                        "A matching complaint record already exists.",
+                        existing_complaint_id=str(existing_dup.id),
+                    ),
+                )
+        logger.exception("Integrity error saving complaint %s", complaint_id)
+        raise HTTPException(
+            status_code=409,
+            detail=_error_detail(
+                "COMPLAINT_ID_CONFLICT",
+                "Complaint could not be saved due to a uniqueness conflict.",
+            ),
+        )
+    except OperationalError:
+        db.rollback()
+        logger.exception("Database connection lost while committing complaint %s", complaint_id)
+        raise HTTPException(
+            status_code=503,
+            detail=_error_detail(
+                "DATABASE_UNAVAILABLE",
+                "Database is temporarily unavailable.",
+                retryable=True,
+            ),
+        )
+    except SQLAlchemyError:
         db.rollback()
         logger.exception("Failed to save complaint %s", complaint_id)
         raise HTTPException(
             status_code=500,
             detail=_error_detail("DATABASE_ERROR", "Failed to save complaint record."),
         )
+    except Exception:
+        db.rollback()
+        logger.exception("Unexpected error saving complaint %s", complaint_id)
+        raise HTTPException(
+            status_code=500,
+            detail=_error_detail("INTERNAL_ERROR", "An unexpected error occurred while saving."),
+        )
 
     return db_complaint
 
 
-@router.get("/{complaint_id}", response_model=ComplaintRecordSchema)
-async def get_complaint(complaint_id: UUID, db: Session = Depends(get_db)):
-    mock_response = ComplaintRecordSchema(id=complaint_id, status="saved")
-    return mock_response
+@router.get("", response_model=ComplaintListResponse)
+def list_complaints(
+    limit: int = Query(25, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    q: Optional[str] = Query(None, max_length=200),
+    status: Optional[Literal["draft", "saved"]] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """Lists persisted complaints with pagination, status filtering, and product/batch search."""
+    try:
+        query = db.query(Complaint)
+        if status is not None:
+            query = query.filter(Complaint.status == status)
+        if q and q.strip():
+            escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            pattern = f"%{escaped}%"
+            query = query.filter(
+                or_(
+                    Complaint.product_name.ilike(pattern, escape="\\"),
+                    Complaint.batch_lot_number.ilike(pattern, escape="\\"),
+                )
+            )
+        total = query.count()
+        items = (
+            query.order_by(Complaint.created_at.desc(), Complaint.id.desc())
+            .offset(offset)
+            .limit(limit)
+            .all()
+        )
+        return ComplaintListResponse(items=items, total=total, limit=limit, offset=offset)
+    except OperationalError:
+        logger.exception("Database unavailable during complaint listing")
+        raise HTTPException(
+            status_code=503,
+            detail=_error_detail(
+                "DATABASE_UNAVAILABLE",
+                "Database is temporarily unavailable.",
+                retryable=True,
+            ),
+        )
+
+
+@router.get("/{complaint_id}", response_model=ComplaintResponse)
+def get_complaint(complaint_id: UUID, db: Session = Depends(get_db)):
+    """Retrieves a persisted complaint by ID, or returns 404 if not found."""
+    try:
+        complaint = db.get(Complaint, complaint_id)
+    except OperationalError:
+        logger.exception("Database unavailable fetching complaint %s", complaint_id)
+        raise HTTPException(
+            status_code=503,
+            detail=_error_detail(
+                "DATABASE_UNAVAILABLE",
+                "Database is temporarily unavailable.",
+                retryable=True,
+            ),
+        )
+
+    if complaint is None:
+        raise HTTPException(
+            status_code=404,
+            detail=_error_detail("COMPLAINT_NOT_FOUND", "Complaint record not found."),
+        )
+    return complaint
+
+
+@router.get("/{complaint_id}/audit", response_model=List[ComplaintAuditLogResponse])
+def get_complaint_audit_logs(complaint_id: UUID, db: Session = Depends(get_db)):
+    """Returns append-only system record-creation/change audit entries for a complaint."""
+    try:
+        complaint = db.get(Complaint, complaint_id)
+        if complaint is None:
+            raise HTTPException(
+                status_code=404,
+                detail=_error_detail("COMPLAINT_NOT_FOUND", "Complaint record not found."),
+            )
+        return (
+            db.query(ComplaintAuditLog)
+            .filter(ComplaintAuditLog.complaint_id == complaint_id)
+            .order_by(ComplaintAuditLog.changed_at.asc(), ComplaintAuditLog.id.asc())
+            .all()
+        )
+    except OperationalError:
+        logger.exception("Database unavailable fetching audit logs for %s", complaint_id)
+        raise HTTPException(
+            status_code=503,
+            detail=_error_detail(
+                "DATABASE_UNAVAILABLE",
+                "Database is temporarily unavailable.",
+                retryable=True,
+            ),
+        )
