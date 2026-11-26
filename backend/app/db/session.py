@@ -8,16 +8,10 @@ load_dotenv()
 # Pull the DB connection string from the environment, fallback to SQLite if not set for local dev testing
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./test.db")
 
-"""
-Database Session Setup
-
-Why this file?
-This configures the SQLAlchemy engine (the actual connection pool to Postgres)
-and the SessionLocal factory (which spins up individual db sessions for requests).
-"""
-
-engine = create_engine(DATABASE_URL)
+_connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+engine = create_engine(DATABASE_URL, pool_pre_ping=True, connect_args=_connect_args)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
 
 def get_db():
     """
