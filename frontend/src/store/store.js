@@ -1,15 +1,18 @@
 import { configureStore } from '@reduxjs/toolkit'
 import complaintReducer from './complaintSlice'
 import chatReducer from './chatSlice'
+import ledgerReducer from './ledgerSlice'
+import semanticSearchReducer from './semanticSearchSlice'
 
-/**
- * Main Redux Store
- * 
- * Configures the global state tree by combining our feature slices.
- */
-export const store = configureStore({
-  reducer: {
-    complaint: complaintReducer,
-    chat: chatReducer,
-  },
-})
+export const createAppStore = (preloadedState) =>
+  configureStore({
+    reducer: {
+      complaint: complaintReducer,
+      chat: chatReducer,
+      ledger: ledgerReducer,
+      semanticSearch: semanticSearchReducer,
+    },
+    preloadedState,
+  })
+
+export const store = createAppStore()
