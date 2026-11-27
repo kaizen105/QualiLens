@@ -63,14 +63,19 @@ Status legend:
 - [x] `done` Dockerized Dagster orchestration (`initial_50k_seed_job`, `nightly_incremental_job`, `embedding_backfill_job`) verified live against `pgvector/pgvector:pg15` (`47,070` complaints & `47,070` vectors indexed, `905` quarantined, idempotent re-run verified) (`backend/dagster_pipeline/assets.py`, `backend/dagster_pipeline/definitions.py`, `docker-compose.yml`)
 - [x] `done` Retrieval quality benchmark (`eval_queries.json`, Recall@5 `0.8667`, Recall@10 `0.8667`, MRR `0.8667`, planted-anomaly Recall@5 `1.0`) and `POST /api/complaints/search/semantic` endpoint (`backend/app/data_eng/retrieval_eval.py`, `backend/app/services/retrieval.py`, `backend/app/api/routes.py`)
 
-## Phase 6: AI Evaluation & Analytics
+## Phase 6: Frontend QA Workbench, Evidence/Risk Review & Semantic Retrieval UI
+- [x] `done` Modular API client & Redux state slices (`complaint`, `chat`, `ledger`, `semanticSearch`) with persistent draft UUID & structured error/retry handling (`frontend/src/api/complaintsApi.js`, `frontend/src/store/`)
+- [x] `done` Intake & Evidence Workbench surfacing verified source quotes/`[PAGE N]`, quarantined `unverified_candidates`, `warnings`, `model_interpretations`, and manual required-field editing (`frontend/src/components/ComplaintForm/`)
+- [x] `done` Copilot Chat wiring drag-and-drop `FileUploadZone` (`.pdf,.txt,.eml`), `data.warnings`, structured retryable errors, and removal of unused `Loader2` (`frontend/src/components/CopilotChat/`)
+- [x] `done` QMS Complaint Ledger & Detail view with server-side filters (product/batch/synthetic search, status, effective severity, QA review status, real vs synthetic scope) and explicit non-persisted session provenance disclosure (`frontend/src/components/Ledger/`, `backend/app/api/routes.py`)
+- [x] `done` Separate AI preliminary vs human reviewer severity vs effective severity panel + controlled `PATCH /qa-review` override form + CORS `PATCH` support + audit timeline (`frontend/src/components/ComplaintForm/QARiskPanel.jsx`, `frontend/src/components/Ledger/QAReviewControlPanel.jsx`, `backend/app/main.py`)
+- [x] `done` Semantic Complaint Search UI (`POST /api/complaints/search/semantic`) with top-k, similarity %, model/version/latency metadata, and persistent `SYNTHETIC DEMO` labeling (`frontend/src/components/Search/SemanticSearchView.jsx`)
+- [x] `done` Automated Vitest + React Testing Library test suite, `oxlint` clean check, and `vite build` (`frontend/src/test/qualilens.test.jsx`)
+
+## Phase 7: Remaining Integration, Evaluation Dashboards & Polish
 - [ ] `todo` Golden benchmark dataset & field-level precision/recall evaluator
 - [ ] `todo` Grounding, schema validity, latency, and cost dashboards
-
-## Phase 7: Frontend & UX
-- [ ] `deferred` Surface structured `detail.message` & `warnings` in `CopilotChat.jsx`
-- [ ] `deferred` Wire orphaned `FileUploadZone.jsx` & add complaint history registry view
-- [ ] `deferred` Remove unused `Loader2` import in `CopilotChat.jsx`
+- [ ] `todo` Deep integration polish, live Groq extraction smoke suite, and UI visual refinements
 
 ## Phase 8: Testing, Security & Deployment
 - [ ] `todo` Authentication & RBAC (JWT)
