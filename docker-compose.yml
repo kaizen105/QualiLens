@@ -32,6 +32,11 @@ services:
       DATABASE_URL: postgresql://postgres:postgrespassword@db:5432/qualilens
       DOCKER_DATABASE_URL: postgresql://postgres:postgrespassword@db:5432/qualilens
       HF_HOME: /root/.cache/huggingface
+      GROQ_PRIMARY_MODEL: openai/gpt-oss-20b
+      GROQ_FALLBACK_MODEL: openai/gpt-oss-120b
+      EMBEDDING_MODEL_NAME: sentence-transformers/all-MiniLM-L6-v2
+      EMBEDDING_MODEL_REVISION: 1110a243fdf4706b3f48f1d95db1a4f5529b4d41
+      EMBEDDING_DIMENSION: "384"
     ports:
       - "8000:8000"
     volumes:
@@ -55,6 +60,9 @@ services:
       DOCKER_DATABASE_URL: postgresql://postgres:postgrespassword@db:5432/qualilens
       DAGSTER_HOME: /opt/dagster/dagster_home
       HF_HOME: /root/.cache/huggingface
+      EMBEDDING_MODEL_NAME: sentence-transformers/all-MiniLM-L6-v2
+      EMBEDDING_MODEL_REVISION: 1110a243fdf4706b3f48f1d95db1a4f5529b4d41
+      EMBEDDING_DIMENSION: "384"
       SYNTHETIC_SEED: "42"
       INCREMENTAL_BATCH_SIZE: "500"
     ports:

@@ -311,6 +311,13 @@ def _bulk_insert_ignore(db: Session, model_cls, rows: List[Dict[str, Any]]) -> i
     return int(res.rowcount or 0) if res.rowcount is not None and res.rowcount >= 0 else len(rows)
 
 
+def _get_run_id_and_job_name(context: AssetExecutionContext, default_job_name: str) -> tuple[str, str]:
+    dagster_run = getattr(context, "run", None)
+    run_id = getattr(dagster_run, "run_id", None) or getattr(context, "run_id", None) or uuid.uuid4().hex
+    job_name = getattr(dagster_run, "job_name", None) or default_job_name
+    return str(run_id), str(job_name)
+
+
 @asset(retry_policy=_DB_RETRY_POLICY)
 def loaded_complaints_ledger(
     context: AssetExecutionContext,
@@ -321,30 +328,46 @@ def loaded_complaints_ledger(
     Asset 3: Persists quarantined records and loads valid unique complaints idempotently
     in chunked transactions, respecting existing dedup_hash and synthetic_record_id constraints.
     """
-    run_id = context.run_id
+    run_id, _ = _get_run_id_and_job_name(context, "synthetic_pipeline")
     valid_records = validated_and_quarantined_complaints.get("valid_records") or []
     quarantined_records = validated_and_quarantined_complaints.get("quarantined_records") or []
 
     duplicate_count = 0
     loaded_count = 0
+    quarantined_inserted_count = 0
     chunk_size = 1000
 
     with db_resource.get_session() as db:
-        # 1. Persist quarantined records in chunks
-        for i in range(0, len(quarantined_records), chunk_size):
-            q_chunk = [
+        # 1. Persist quarantined records idempotently (avoid duplicating rows across partial-seed retries)
+        existing_quarantine_sids = {
+            r[0]
+            for r in db.query(PipelineQuarantineRecord.synthetic_record_id)
+            .filter(PipelineQuarantineRecord.synthetic_record_id.isnot(None))
+            .all()
+        }
+        new_quarantine = []
+        for q in quarantined_records:
+            q_sid = q.get("synthetic_record_id")
+            if q_sid and q_sid in existing_quarantine_sids:
+                continue
+            if q_sid:
+                existing_quarantine_sids.add(q_sid)
+            new_quarantine.append(
                 {
                     "id": uuid.uuid4(),
                     "run_id": run_id,
-                    "synthetic_record_id": q["synthetic_record_id"],
+                    "synthetic_record_id": q_sid,
                     "rejection_reason": q["rejection_reason"][:255],
                     "raw_payload": q["raw_payload"],
                     "created_at": _utc_now(),
                 }
-                for q in quarantined_records[i : i + chunk_size]
-            ]
+            )
+
+        for i in range(0, len(new_quarantine), chunk_size):
+            q_chunk = new_quarantine[i : i + chunk_size]
             db.bulk_insert_mappings(PipelineQuarantineRecord, q_chunk)
             db.commit()
+            quarantined_inserted_count += len(q_chunk)
 
         # 2. Pre-fetch existing hashes and synthetic_record_ids to accurately count duplicates
         existing_hashes = {
@@ -542,11 +565,8 @@ def retrieval_quality_evaluation(
     """
     embedder = embedder_resource.get_embedder()
     mode = complaint_embeddings_index.get("mode", "initial_seed")
-    job_name = (
-        context.dagster_run.job_name
-        if getattr(context, "dagster_run", None) is not None
-        else ("initial_50k_seed_job" if mode == "initial_seed" else "nightly_incremental_job")
-    )
+    default_job = "initial_50k_seed_job" if mode == "initial_seed" else "nightly_incremental_job"
+    run_id, job_name = _get_run_id_and_job_name(context, default_job)
 
     with db_resource.get_session() as db:
         eval_metrics = evaluate_retrieval_quality(db, embedder=embedder)
@@ -556,7 +576,7 @@ def retrieval_quality_evaluation(
         )
         metric_row = PipelineRunMetric(
             id=uuid.uuid4(),
-            run_id=context.run_id,
+            run_id=run_id,
             job_name=job_name,
             status="success",
             generated_count=int(complaint_embeddings_index.get("generated_count", 0)),

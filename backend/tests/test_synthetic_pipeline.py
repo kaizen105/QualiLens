@@ -225,6 +225,25 @@ def test_dagster_assets_validate_quarantine_dedup_and_idempotency_MOCKED_DB(tmp_
     load_out_3 = res3.output_for_node("loaded_complaints_ledger")
     assert load_out_3["quarantined_count"] == 10
 
+    # Simulate recovery rerun of initial_seed after partial failure (no metric row yet):
+    # Re-running the same slice must neither lose nor duplicate complaints or quarantine rows.
+    res3_retry = materialize(
+        [
+            synthetic_raw_batch,
+            validated_and_quarantined_complaints,
+            loaded_complaints_ledger,
+        ],
+        run_config=RunConfig(
+            ops={
+                "synthetic_raw_batch": SyntheticBatchConfig(
+                    mode="initial_seed", seed=42, start_index=49000, count=10, force_reseed=True
+                ),
+            }
+        ),
+        resources={"db_resource": DatabaseResource(database_url=db_url)},
+    )
+    assert res3_retry.success
+
     # Verify incremental embedding skipped already-embedded rows on Run 2
     assert mock_embedder.embedded_complaint_count == 25
 
