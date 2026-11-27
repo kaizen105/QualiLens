@@ -6,7 +6,7 @@ from uuid import UUID
 
 import pymupdf
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -567,13 +567,26 @@ def list_complaints(
     offset: int = Query(0, ge=0),
     q: Optional[str] = Query(None, max_length=200),
     status: Optional[Literal["draft", "saved"]] = Query(None),
+    severity: Optional[Literal["Minor", "Major", "Critical", "Unavailable"]] = Query(None),
+    qa_review_status: Optional[Literal["pending_qa_review", "qa_reviewed", "qa_overridden"]] = Query(None),
+    is_synthetic: Optional[bool] = Query(None),
     db: Session = Depends(get_db),
 ):
-    """Lists persisted complaints with pagination, status filtering, and product/batch search."""
+    """
+    Lists persisted complaints with server-side pagination and filtering by product/batch/synthetic ID,
+    lifecycle status, effective severity, QA review status, and synthetic flag.
+    """
     try:
         query = db.query(Complaint)
         if status is not None:
             query = query.filter(Complaint.status == status)
+        if severity is not None:
+            effective_expr = func.coalesce(Complaint.qa_reviewer_severity, Complaint.risk_severity)
+            query = query.filter(effective_expr == severity)
+        if qa_review_status is not None:
+            query = query.filter(Complaint.qa_review_status == qa_review_status)
+        if is_synthetic is not None:
+            query = query.filter(Complaint.is_synthetic.is_(is_synthetic))
         if q and q.strip():
             escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             pattern = f"%{escaped}%"
@@ -581,6 +594,7 @@ def list_complaints(
                 or_(
                     Complaint.product_name.ilike(pattern, escape="\\"),
                     Complaint.batch_lot_number.ilike(pattern, escape="\\"),
+                    Complaint.synthetic_record_id.ilike(pattern, escape="\\"),
                 )
             )
         total = query.count()

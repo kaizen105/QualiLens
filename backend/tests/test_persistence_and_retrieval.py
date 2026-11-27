@@ -375,3 +375,112 @@ def test_save_complaint_db_connection_error_returns_503_MOCKED_DB(client):
     assert resp.status_code == 503
     assert resp.json()["detail"]["code"] == "DATABASE_UNAVAILABLE"
     assert resp.json()["detail"]["retryable"] is True
+
+
+def test_cors_preflight_allows_patch_for_qa_review_MOCKED(client):
+    resp = client.options(
+        f"/api/complaints/{uuid.uuid4()}/qa-review",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "PATCH",
+            "Access-Control-Request-Headers": "Content-Type",
+        },
+    )
+    assert resp.status_code == 200
+    allow_methods = resp.headers.get("access-control-allow-methods", "")
+    assert "PATCH" in allow_methods
+
+
+def test_list_complaints_filters_by_effective_severity_qa_status_and_synthetic_MOCKED_DB(client, sqlite_db):
+    base_time = datetime(2026, 8, 2, 10, 0, 0)
+    with sqlite_db() as db:
+        rows = [
+            # Real complaint: preliminary Major, overridden to Critical -> effective Critical
+            Complaint(
+                id=uuid.uuid4(),
+                created_at=base_time + timedelta(minutes=1),
+                updated_at=base_time + timedelta(minutes=1),
+                status="saved",
+                product_name="Sterile Vial A",
+                batch_lot_number="LOT-REAL-1",
+                complaint_description="Cracked glass vial neck.",
+                risk_severity="Major",
+                qa_review_status="qa_overridden",
+                qa_reviewer_severity="Critical",
+                qa_override_reason="Broken glass requires critical containment.",
+                is_synthetic=False,
+            ),
+            # Real complaint: preliminary Critical, pending QA review
+            Complaint(
+                id=uuid.uuid4(),
+                created_at=base_time + timedelta(minutes=2),
+                updated_at=base_time + timedelta(minutes=2),
+                status="saved",
+                product_name="Vial B",
+                batch_lot_number="LOT-REAL-2",
+                complaint_description="Microbial contamination reported.",
+                risk_severity="Critical",
+                qa_review_status="pending_qa_review",
+                is_synthetic=False,
+            ),
+            # Synthetic complaint: preliminary Minor, qa_reviewed
+            Complaint(
+                id=uuid.uuid4(),
+                created_at=base_time + timedelta(minutes=3),
+                updated_at=base_time + timedelta(minutes=3),
+                status="saved",
+                product_name="Demo Capsule",
+                batch_lot_number="SYN-LOT-1",
+                complaint_description="Minor carton scuff.",
+                risk_severity="Minor",
+                qa_review_status="qa_reviewed",
+                is_synthetic=True,
+                synthetic_record_id="SYN-42-000999",
+            ),
+            # Synthetic complaint: preliminary Critical, pending QA review
+            Complaint(
+                id=uuid.uuid4(),
+                created_at=base_time + timedelta(minutes=4),
+                updated_at=base_time + timedelta(minutes=4),
+                status="saved",
+                product_name="Demo Vial",
+                batch_lot_number="SYN-LOT-2",
+                complaint_description="Foreign particulate in demo record.",
+                risk_severity="Critical",
+                qa_review_status="pending_qa_review",
+                is_synthetic=True,
+                synthetic_record_id="SYN-42-001000",
+            ),
+        ]
+        for r in rows:
+            db.add(r)
+        db.commit()
+
+    # Filter effective severity=Critical -> hits overridden Major->Critical + both native Critical (3 total)
+    res_crit = client.get("/api/complaints?severity=Critical&limit=2&offset=0")
+    assert res_crit.status_code == 200
+    body_crit = res_crit.json()
+    assert body_crit["total"] == 3
+    assert len(body_crit["items"]) == 2
+    assert all(item["effective_severity"] == "Critical" for item in body_crit["items"])
+
+    # Filter out original Minor overridden check: Major should return 0 because LOT-REAL-1 effective severity is Critical
+    res_major = client.get("/api/complaints?severity=Major")
+    assert res_major.status_code == 200
+    assert res_major.json()["total"] == 0
+
+    # Combine effective severity + is_synthetic=false + qa_review_status=qa_overridden
+    res_real_overridden = client.get(
+        "/api/complaints?severity=Critical&is_synthetic=false&qa_review_status=qa_overridden"
+    )
+    assert res_real_overridden.status_code == 200
+    b_ro = res_real_overridden.json()
+    assert b_ro["total"] == 1
+    assert b_ro["items"][0]["batch_lot_number"] == "LOT-REAL-1"
+    assert b_ro["items"][0]["is_synthetic"] is False
+
+    # Search by synthetic_record_id via `q`
+    res_syn_q = client.get("/api/complaints?q=SYN-42-000999&is_synthetic=true")
+    assert res_syn_q.status_code == 200
+    assert res_syn_q.json()["total"] == 1
+    assert res_syn_q.json()["items"][0]["synthetic_record_id"] == "SYN-42-000999"
