@@ -1,16 +1,38 @@
-# React + Vite
+# QualiLens Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Web interface for **QualiLens** — Evidence-Grounded Pharmaceutical Quality Intelligence Platform (Decision Support Only).
 
-Currently, two official plugins are available:
+## Overview
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The QualiLens frontend is built with React 19, Redux Toolkit, Vite 8, and Tailwind CSS 4 across three integrated workspace sections (`#intake`, `#ledger`, `#search`):
 
-## React Compiler
+- **Intake & Copilot (`#intake`)**: Dual-panel intake workbench with drag-and-drop `.pdf`, `.txt`, and `.eml` upload (`FileUploadZone`), conversational extraction and edit-delta corrections (`CopilotChat`), per-field verbatim source quotes/`[PAGE N]` indicators, Option A quarantined `unverified_candidates` & warnings, model-inferred vs. source-fact labeling, manual required-field editing, preliminary `QARiskPanel`, and idempotent QMS save (`POST /api/complaints/{id}/save`).
+- **QMS Complaint Ledger (`#ledger`, `#ledger/:id`)**: Server-side paginated and filterable complaint ledger (`q`, `status`, effective `severity`, `qa_review_status`, real vs. synthetic dataset scope) plus complaint detail view showing persisted `qa_assessment`, separate AI preliminary vs. human override vs. effective severity cards, controlled `PATCH /api/complaints/{id}/qa-review` controls, and chronological `ComplaintAuditLog` history.
+- **Semantic Retrieval (`#search`)**: Vector similarity search (`POST /api/complaints/search/semantic`) against PostgreSQL `pgvector` with top-K (`1–50`), product/batch/status filters, synthetic demo toggle & persistent `SYNTHETIC DEMO` badges, returned model/revision/dimension/latency metadata, and direct deep-linking to complaint detail.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Tech Stack
 
-## Expanding the Oxlint configuration
+- **Framework**: React 19
+- **State Management**: Redux Toolkit (`@reduxjs/toolkit`, `react-redux`)
+- **Build Tool**: Vite 8
+- **Styling & Icons**: Tailwind CSS 4, Lucide React
+- **Lint & Testing**: `oxlint`, Vitest, React Testing Library, `@testing-library/jest-dom`, `jsdom`
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Development Setup & Verification
+
+```powershell
+cd frontend
+npm install
+Copy-Item .env.example .env
+npm run dev
+```
+
+Run checks:
+
+```powershell
+npm run lint
+npm test
+npm run build
+```
+
+The frontend runs locally at `http://localhost:5173` and connects to `VITE_API_BASE_URL` (default `http://localhost:8000`).

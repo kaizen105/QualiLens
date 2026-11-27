@@ -72,10 +72,12 @@ Status legend:
 - [x] `done` Semantic Complaint Search UI (`POST /api/complaints/search/semantic`) with top-k, similarity %, model/version/latency metadata, and persistent `SYNTHETIC DEMO` labeling (`frontend/src/components/Search/SemanticSearchView.jsx`)
 - [x] `done` Automated Vitest + React Testing Library test suite, `oxlint` clean check, and `vite build` (`frontend/src/test/qualilens.test.jsx`)
 
-## Phase 7: Remaining Integration, Evaluation Dashboards & Polish
-- [ ] `todo` Golden benchmark dataset & field-level precision/recall evaluator
-- [ ] `todo` Grounding, schema validity, latency, and cost dashboards
-- [ ] `todo` Deep integration polish, live Groq extraction smoke suite, and UI visual refinements
+## Phase 7: Final Integration, Verification & Demo Readiness
+- [x] `done` Phase 5 follow-up audit: fixed duplicate `PipelineQuarantineRecord` inserts across partial-seed re-runs, resolved Dagster `context.run` deprecation warnings, inspected per-query eval misses (`Q08`, `Q11`), and verified pinned HF model/revision parity across stored and query embeddings (`backend/dagster_pipeline/assets.py`, `backend/tests/test_synthetic_pipeline.py`)
+- [x] `done` Removed dead legacy/starter frontend files (`RiskAssessmentPanel.jsx`, `App.css`, starter SVGs/PNG) and verified zero references (`frontend/src/`)
+- [x] `done` Added optional live Groq extraction smoke test skipped unless `RUN_LIVE_GROQ_SMOKE=1` (`backend/tests/test_live_groq_smoke.py`)
+- [x] `done` Aligned `README.md`, `frontend/README.md`, and consolidated user walkthrough documentation (`README.md`, `docs/phase7_plan.md`)
+- [x] `done` Final integrated regression suite (`pytest`, `oxlint`, `vitest`, `vite build`) and live Docker/PostgreSQL/CORS verification; browser visual walkthrough queued for user sign-off
 
 ## Phase 8: Testing, Security & Deployment
 - [ ] `todo` Authentication & RBAC (JWT)
