@@ -653,6 +653,16 @@ def semantic_search_complaints(
                 retryable=True,
             ),
         )
+    except Exception as exc:
+        logger.exception("Semantic search failed unexpectedly")
+        raise HTTPException(
+            status_code=503,
+            detail=_error_detail(
+                "SEMANTIC_SEARCH_UNAVAILABLE",
+                "Semantic search embedding service is temporarily unavailable.",
+                retryable=True,
+            ),
+        ) from exc
 
     return SemanticSearchResponse(
         results=results,

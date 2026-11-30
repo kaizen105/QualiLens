@@ -211,3 +211,15 @@ def test_hf_inference_embedder_normalizes_and_validates_MOCKED(monkeypatch):
     assert len(out[0]) == 384
     norm = math.sqrt(sum(x * x for x in out[0]))
     assert abs(norm - 1.0) < 1e-6
+
+
+def test_auto_provider_falls_back_to_onnx_when_sentence_transformers_missing_MOCKED(monkeypatch):
+    import importlib.util
+    from app.services import embeddings
+
+    monkeypatch.setenv("EMBEDDING_PROVIDER", "auto")
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: None if name == "sentence_transformers" else object())
+
+    sentinel = object()
+    monkeypatch.setattr(embeddings, "_cached_onnx_embedder", lambda *args: sentinel)
+    assert embeddings.get_default_embedder() is sentinel
