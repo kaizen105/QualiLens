@@ -96,20 +96,22 @@ export default function CopilotChat() {
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col h-full lg:max-h-[calc(100vh-8.5rem)] overflow-hidden">
+    <div className="ql-panel flex flex-col h-full lg:h-[calc(100vh-8.25rem)] overflow-hidden">
       {/* Header */}
-      <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between shrink-0">
-        <div>
+      <div className="px-5 py-3.5 bg-[#141D2F] border-b border-[var(--ql-border-subtle)] flex items-center justify-between gap-2.5 shrink-0">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <BotMessageSquare className="w-5 h-5 text-indigo-700" aria-hidden="true" />
-            <h2 className="text-base font-bold text-gray-900">QualiLens Extraction Copilot</h2>
+            <BotMessageSquare className="w-5 h-5 text-indigo-400 shrink-0" aria-hidden="true" />
+            <h2 className="text-base font-bold text-slate-100 tracking-tight truncate">
+              QualiLens Extraction Copilot
+            </h2>
           </div>
-          <p className="text-xs text-gray-500 mt-0.5">
+          <p className="text-xs text-[var(--ql-text-secondary)] mt-0.5">
             AI proposes structured fields and signals; source quotes &amp; QA review govern.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-300 bg-emerald-950/60 border border-emerald-500/40 px-2.5 py-0.5 rounded-full shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
           <span>Active</span>
         </span>
       </div>
@@ -132,23 +134,23 @@ export default function CopilotChat() {
       )}
 
       {/* Message List */}
-      <div className="flex-1 overflow-y-auto p-4 bg-gray-50/50 min-h-[260px]" aria-live="polite">
+      <div className="flex-1 overflow-y-auto p-4 bg-[#0B1120]/70 min-h-[260px]" aria-live="polite">
         {messages.map((msg) => (
           <ChatMessage key={msg.id} message={msg} />
         ))}
         {isProcessing && (
           <div className="flex w-full justify-start mb-4 items-end gap-2">
-            <div className="shrink-0 w-7 h-7 rounded-full bg-indigo-50 flex items-center justify-center mb-1">
-              <BotMessageSquare className="w-4 h-4 text-indigo-600" aria-hidden="true" />
+            <div className="shrink-0 w-7 h-7 rounded-full bg-[#172033] border border-indigo-400/30 flex items-center justify-center mb-1">
+              <BotMessageSquare className="w-4 h-4 text-indigo-300" aria-hidden="true" />
             </div>
-            <div className="bg-white border border-gray-200 rounded-2xl rounded-bl-sm p-3.5 shadow-sm w-64">
-              <div className="text-xs font-medium text-gray-700 mb-2">
+            <div className="bg-[#172033] border border-[var(--ql-border-subtle)] rounded-2xl rounded-bl-sm p-3.5 shadow-sm w-64">
+              <div className="text-xs font-medium text-slate-200 mb-2">
                 {messages[messages.length - 1]?.fileName
                   ? 'Extracting document text & verifying quotes...'
                   : 'Analyzing input & verifying evidence...'}
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
-                <div className="bg-indigo-600 h-1.5 rounded-full w-2/3 animate-pulse" />
+              <div className="w-full bg-[#0D1424] rounded-full h-1.5 overflow-hidden border border-[#263449]">
+                <div className="bg-[#818CF8] h-1.5 rounded-full w-2/3 animate-pulse" />
               </div>
             </div>
           </div>

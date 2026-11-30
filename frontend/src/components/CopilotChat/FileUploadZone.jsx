@@ -30,7 +30,7 @@ export default function FileUploadZone({ onUpload, disabled }) {
   }
 
   return (
-    <div className="mx-4 mt-3 mb-1 shrink-0">
+    <div className="mx-4 mt-3 mb-2 shrink-0">
       <input
         type="file"
         ref={fileInputRef}
@@ -50,27 +50,29 @@ export default function FileUploadZone({ onUpload, disabled }) {
         }}
         onDragLeave={() => setIsDragOver(false)}
         onDrop={handleDrop}
-        className={`w-full border-2 border-dashed rounded-lg px-4 py-3 flex items-center justify-center gap-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+        className={`w-full border border-dashed rounded-lg px-4 py-3 flex items-center justify-center gap-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#818CF8] ${
           disabled
-            ? 'opacity-50 cursor-not-allowed border-gray-200 bg-gray-50'
+            ? 'opacity-50 cursor-not-allowed border-[#263449] bg-[#0D1424]'
             : isDragOver
-              ? 'border-indigo-500 bg-indigo-50/70 cursor-pointer'
+              ? 'border-[#818CF8] bg-indigo-950/40 cursor-pointer'
               : selectedFileName
-                ? 'border-blue-300 bg-blue-50/50 cursor-pointer'
-                : 'border-gray-300 bg-gray-50 hover:bg-gray-100 cursor-pointer'
+                ? 'border-indigo-400/60 bg-indigo-950/25 cursor-pointer'
+                : 'border-[#334460] bg-[#0D1424] hover:bg-[#141E33] hover:border-[#818CF8]/70 cursor-pointer'
         }`}
       >
-        <UploadCloud
-          className={`w-6 h-6 shrink-0 ${selectedFileName || isDragOver ? 'text-indigo-600' : 'text-gray-400'}`}
-          aria-hidden="true"
-        />
-        <div>
-          <p className="text-xs font-medium text-gray-700">
+        <div className="w-9 h-9 rounded-lg bg-[#172033] border border-[#263449] flex items-center justify-center shrink-0">
+          <UploadCloud
+            className={`w-5 h-5 ${selectedFileName || isDragOver ? 'text-indigo-300' : 'text-indigo-400/80'}`}
+            aria-hidden="true"
+          />
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-slate-200 truncate">
             {selectedFileName
               ? `Uploading ${selectedFileName}...`
               : 'Drop .pdf, .txt, or .eml complaint document or click to browse'}
           </p>
-          <p className="text-[11px] text-gray-500">
+          <p className="text-[11px] text-slate-400 mt-0.5">
             Text-based PDFs and UTF-8 text/.eml supported (no OCR on scanned PDFs)
           </p>
         </div>

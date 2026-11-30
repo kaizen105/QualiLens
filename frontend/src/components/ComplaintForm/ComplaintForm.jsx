@@ -58,24 +58,26 @@ export default function ComplaintForm({ onOpenSavedComplaint = null }) {
       : ''
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col h-full lg:max-h-[calc(100vh-8.5rem)] overflow-hidden">
+    <div className="ql-panel flex flex-col h-full lg:h-[calc(100vh-8.25rem)] overflow-hidden">
       {/* Header */}
-      <div className="px-6 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div className="px-5 py-3.5 bg-[#141D2F] border-b border-[var(--ql-border-subtle)] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
         <div>
-          <h2 className="text-lg font-bold text-gray-900">Intake &amp; Evidence Workbench</h2>
-          <p className="text-xs text-gray-500">
-            Draft ID: <span className="font-mono">{draftId}</span>
+          <h2 className="text-base sm:text-lg font-bold text-slate-100 tracking-tight">
+            Intake &amp; Evidence Workbench
+          </h2>
+          <p className="text-xs text-[var(--ql-text-secondary)] mt-0.5">
+            Draft ID: <span className="font-mono text-slate-300">{draftId}</span>
           </p>
         </div>
         <span
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
             status === 'saved'
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+              ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
               : status === 'saving'
-                ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                ? 'bg-amber-950/60 text-amber-300 border-amber-500/40'
                 : status === 'error'
-                  ? 'bg-red-50 text-red-800 border border-red-200'
-                  : 'bg-slate-100 text-slate-700 border border-slate-200'
+                  ? 'bg-red-950/65 text-red-300 border-red-500/45'
+                  : 'bg-[#172033] text-slate-300 border-[var(--ql-border-subtle)]'
           }`}
         >
           {status === 'saved'
@@ -89,10 +91,10 @@ export default function ComplaintForm({ onOpenSavedComplaint = null }) {
       </div>
 
       {/* Scrollable Body */}
-      <div className="px-6 py-5 overflow-y-auto flex-1 space-y-5">
+      <div className="px-5 py-5 overflow-y-auto flex-1 space-y-5">
         {/* Session Provenance Limitation Notice */}
-        <div className="rounded-md bg-blue-50/70 border border-blue-200 px-3 py-2 text-xs text-blue-900 flex items-start gap-2">
-          <Info className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" aria-hidden="true" />
+        <div className="rounded-lg bg-[#172033]/75 border border-[var(--ql-border-subtle)] px-3.5 py-2.5 text-xs text-slate-300 flex items-start gap-2.5 leading-relaxed">
+          <Info className="w-4 h-4 text-indigo-300 shrink-0 mt-0.5" aria-hidden="true" />
           <span>
             Per-field source quotes, quarantined candidates, and extraction warnings are verified during this intake session. Only complaint fields, completeness, date warnings, and preliminary QA assessment are persisted to the database on save.
           </span>
@@ -134,17 +136,17 @@ export default function ComplaintForm({ onOpenSavedComplaint = null }) {
         )}
 
         {status === 'saved' && savedRecord && (
-          <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-950 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-semibold">
-                <CheckCircle2 className="w-5 h-5 text-emerald-700" aria-hidden="true" />
-                <span>Saved to QMS Ledger ({savedRecord.id})</span>
+          <div className="rounded-lg bg-emerald-950/45 border border-emerald-500/40 p-4 text-sm text-emerald-100 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 font-semibold text-emerald-200">
+                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
+                <span className="break-all">Saved to QMS Ledger ({savedRecord.id})</span>
               </div>
               {onOpenSavedComplaint && (
                 <button
                   type="button"
                   onClick={() => onOpenSavedComplaint(savedRecord.id)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-md bg-emerald-700 text-white hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-emerald-600 text-white border border-emerald-400/40 hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
                 >
                   <span>Open in QMS Ledger &amp; QA Review</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -152,7 +154,7 @@ export default function ComplaintForm({ onOpenSavedComplaint = null }) {
               )}
             </div>
             {savedRecord.date_warnings && (
-              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">
+              <p className="text-xs text-amber-200 bg-amber-950/55 border border-amber-500/40 rounded-md p-2.5 font-mono">
                 Preserved date warnings: {JSON.stringify(savedRecord.date_warnings)}
               </p>
             )}
@@ -287,12 +289,12 @@ export default function ComplaintForm({ onOpenSavedComplaint = null }) {
         />
       </div>
 
-      {/* Action Bar */}
-      <div className="px-6 py-3.5 border-t border-gray-100 bg-gray-50 flex flex-wrap justify-between items-center gap-3 shrink-0">
+      {/* Integrated Action Bar */}
+      <div className="px-5 py-3.5 bg-[#0D1424] border-t border-[var(--ql-border-subtle)] flex flex-wrap justify-between items-center gap-3 shrink-0">
         <button
           onClick={handleReset}
           type="button"
-          className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors"
+          className="ql-btn-secondary px-4 py-2 text-sm"
         >
           New Draft / Reset
         </button>
@@ -300,7 +302,7 @@ export default function ComplaintForm({ onOpenSavedComplaint = null }) {
           onClick={handleSave}
           disabled={status === 'saving' || status === 'saved'}
           type="button"
-          className="px-5 py-2.5 text-sm font-bold text-white bg-indigo-800 rounded-md hover:bg-indigo-900 disabled:bg-indigo-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-indigo-500 transition-colors shadow-sm"
+          className="ql-btn-primary px-5 py-2 text-sm"
         >
           {status === 'saving' ? 'Committing...' : status === 'saved' ? 'Committed' : 'Commit to QMS Ledger'}
         </button>

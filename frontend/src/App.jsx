@@ -105,24 +105,29 @@ export default function App() {
   ]
 
   return (
-    <div className="min-h-screen bg-gray-100 text-gray-900">
-      <div className="max-w-7xl mx-auto px-4 py-4 md:px-8 md:py-6 space-y-5">
-        {/* Top Header & Navigation */}
-        <header className="bg-white border border-gray-200 rounded-xl px-5 py-4 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <Shield className="w-6 h-6 text-indigo-800" aria-hidden="true" />
-              <h1 className="text-xl font-bold text-gray-900 tracking-tight">QualiLens</h1>
-              <span className="text-xs font-medium px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200">
+    <div className="min-h-screen bg-[var(--ql-bg-app)] text-[var(--ql-text-main)] bg-[radial-gradient(ellipse_at_top,_rgba(99,102,241,0.07),_transparent_55%)]">
+      {/* Top Anchored Workstation Header */}
+      <header className="bg-[var(--ql-bg-header)] border-b border-[var(--ql-border-subtle)] shadow-[0_8px_24px_-18px_rgba(2,6,23,0.95)]">
+        <div className="max-w-7xl mx-auto px-4 py-3.5 md:px-8 flex flex-col md:flex-row md:items-center md:justify-between gap-3.5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-400/35 flex items-center justify-center shrink-0">
+                <Shield className="w-4.5 h-4.5 text-indigo-300" aria-hidden="true" />
+              </div>
+              <h1 className="text-lg font-bold text-slate-50 tracking-tight">QualiLens</h1>
+              <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#172033] text-indigo-300 border border-[#263449] tracking-wide">
                 QA Decision Support
               </span>
             </div>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-[var(--ql-text-secondary)] mt-1.5 leading-relaxed">
               AI proposes structured fields and triage signals; verified quotes and human QA review govern.
             </p>
           </div>
 
-          <nav aria-label="Workspace Sections" className="flex flex-wrap gap-2">
+          <nav
+            aria-label="Workspace Sections"
+            className="flex flex-wrap items-center gap-1.5 bg-[#0D1424] p-1 rounded-lg border border-[#263449]"
+          >
             {navItems.map(({ id, label, Icon }) => {
               const isActive = activeTab === id
               return (
@@ -131,45 +136,48 @@ export default function App() {
                   type="button"
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => handleSelectTab(id)}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2 text-sm font-semibold rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#818CF8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080D1A] ${
                     isActive
-                      ? 'bg-indigo-800 text-white shadow-sm'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      ? 'bg-indigo-500/18 text-indigo-200 border-indigo-400/45 shadow-[inset_0_1px_0_rgba(165,180,252,0.12)]'
+                      : 'bg-transparent text-slate-300 border-transparent hover:bg-[#172033] hover:text-slate-100 hover:border-[#263449]'
                   }`}
                 >
-                  <Icon className="w-4 h-4" aria-hidden="true" />
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${isActive ? 'text-indigo-300' : 'text-slate-400'}`}
+                    aria-hidden="true"
+                  />
                   <span>{label}</span>
                 </button>
               )
             })}
           </nav>
-        </header>
+        </div>
+      </header>
 
-        {/* Active View */}
-        <main>
-          {activeTab === 'intake' && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-              <div className="lg:col-span-7">
-                <ComplaintForm onOpenSavedComplaint={handleOpenComplaintInLedger} />
-              </div>
-              <div className="lg:col-span-5 flex flex-col">
-                <CopilotChat />
-              </div>
+      {/* Active View */}
+      <main className="max-w-7xl mx-auto px-4 py-4 md:px-8 md:py-5">
+        {activeTab === 'intake' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-7 min-w-0">
+              <ComplaintForm onOpenSavedComplaint={handleOpenComplaintInLedger} />
             </div>
-          )}
+            <div className="lg:col-span-5 min-w-0 flex flex-col">
+              <CopilotChat />
+            </div>
+          </div>
+        )}
 
-          {activeTab === 'ledger' && (
-            <ComplaintLedgerView
-              onOpenComplaintHash={(cid) => syncHash('ledger', cid)}
-              onFindSimilar={handleFindSimilarFromDetail}
-            />
-          )}
+        {activeTab === 'ledger' && (
+          <ComplaintLedgerView
+            onOpenComplaintHash={(cid) => syncHash('ledger', cid)}
+            onFindSimilar={handleFindSimilarFromDetail}
+          />
+        )}
 
-          {activeTab === 'search' && (
-            <SemanticSearchView onOpenComplaint={handleOpenComplaintInLedger} />
-          )}
-        </main>
-      </div>
+        {activeTab === 'search' && (
+          <SemanticSearchView onOpenComplaint={handleOpenComplaintInLedger} />
+        )}
+      </main>
     </div>
   )
 }

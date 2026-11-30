@@ -3,19 +3,19 @@ import { AlertOctagon, AlertTriangle, CheckCircle2, FlaskConical, HelpCircle, Sh
 
 const SEVERITY_CONFIG = {
   Critical: {
-    classes: 'bg-red-50 text-red-800 border-red-200',
+    classes: 'bg-red-950/70 text-red-300 border-red-500/45',
     Icon: AlertOctagon,
   },
   Major: {
-    classes: 'bg-amber-50 text-amber-800 border-amber-200',
+    classes: 'bg-amber-950/70 text-amber-300 border-amber-500/45',
     Icon: AlertTriangle,
   },
   Minor: {
-    classes: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    classes: 'bg-emerald-950/70 text-emerald-300 border-emerald-500/45',
     Icon: CheckCircle2,
   },
   Unavailable: {
-    classes: 'bg-slate-100 text-slate-700 border-slate-300',
+    classes: 'bg-slate-800/80 text-slate-300 border-slate-600/60',
     Icon: HelpCircle,
   },
 }
@@ -23,7 +23,7 @@ const SEVERITY_CONFIG = {
 export function SeverityBadge({ severity, prefix = null }) {
   const label = severity || 'Unassessed'
   const cfg = SEVERITY_CONFIG[severity] || {
-    classes: 'bg-gray-100 text-gray-700 border-gray-200',
+    classes: 'bg-slate-800/75 text-slate-300 border-slate-600/50',
     Icon: HelpCircle,
   }
   const Icon = cfg.Icon
@@ -41,17 +41,17 @@ export function SeverityBadge({ severity, prefix = null }) {
 const REVIEW_STATUS_CONFIG = {
   pending_qa_review: {
     label: 'Pending QA Review',
-    classes: 'bg-amber-50 text-amber-800 border-amber-200',
+    classes: 'bg-amber-950/60 text-amber-300 border-amber-500/40',
     Icon: HelpCircle,
   },
   qa_reviewed: {
     label: 'QA Reviewed (Confirmed)',
-    classes: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    classes: 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40',
     Icon: ShieldCheck,
   },
   qa_overridden: {
     label: 'QA Overridden',
-    classes: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+    classes: 'bg-indigo-950/75 text-indigo-200 border-indigo-400/45',
     Icon: UserCheck,
   },
 }
@@ -75,10 +75,10 @@ export function SyntheticBadge({ isSynthetic, syntheticRecordId = null }) {
 
   return (
     <span
-      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-300"
+      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold font-mono bg-amber-950/60 text-amber-300 border border-amber-500/40"
       title="Synthetic demo record generated for pipeline benchmarking — not a real patient or batch complaint"
     >
-      <FlaskConical className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      <FlaskConical className="w-3.5 h-3.5 shrink-0 text-amber-400" aria-hidden="true" />
       <span>SYNTHETIC DEMO{syntheticRecordId ? ` · ${syntheticRecordId}` : ''}</span>
     </span>
   )

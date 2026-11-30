@@ -114,10 +114,10 @@ export default function ComplaintLedgerView({ onOpenComplaintHash, onFindSimilar
       />
 
       {filters.syntheticScope !== 'real_only' && (
-        <div className="rounded-lg bg-amber-50/70 border border-amber-200 px-3.5 py-2 text-xs text-amber-900 flex items-center gap-2">
-          <FlaskConical className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+        <div className="rounded-lg bg-amber-950/35 border border-amber-500/35 px-3.5 py-2.5 text-xs text-amber-200 flex items-center gap-2.5">
+          <FlaskConical className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
           <span>
-            Synthetic demo records are visibly tagged with <strong>SYNTHETIC DEMO</strong> badges. Switch Dataset Scope to &ldquo;Real Records Only&rdquo; to inspect only non-synthetic complaints.
+            Synthetic demo records are visibly tagged with <strong className="text-amber-100">SYNTHETIC DEMO</strong> badges. Switch Dataset Scope to &ldquo;Real Records Only&rdquo; to inspect only non-synthetic complaints.
           </span>
         </div>
       )}
@@ -133,18 +133,19 @@ export default function ComplaintLedgerView({ onOpenComplaintHash, onFindSimilar
         />
       )}
 
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
-        <div className="px-4 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600">
+      <div className="ql-panel overflow-hidden">
+        <div className="px-4 py-3 bg-[#141D2F] border-b border-[var(--ql-border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
           <span>
-            Showing <strong>{startIdx}</strong>–<strong>{endIdx}</strong> of{' '}
-            <strong>{total.toLocaleString()}</strong> matching complaint(s)
+            Showing <strong className="text-slate-100">{startIdx}</strong>–
+            <strong className="text-slate-100">{endIdx}</strong> of{' '}
+            <strong className="text-slate-100">{total.toLocaleString()}</strong> matching complaint(s)
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               disabled={!hasPrev || listStatus === 'loading'}
               onClick={() => handleFilterChange({ offset: Math.max(0, filters.offset - filters.limit) }, true)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 border border-gray-300 rounded bg-white hover:bg-gray-50 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              className="ql-btn-secondary px-2.5 py-1 text-xs"
             >
               <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Previous</span>
@@ -153,7 +154,7 @@ export default function ComplaintLedgerView({ onOpenComplaintHash, onFindSimilar
               type="button"
               disabled={!hasNext || listStatus === 'loading'}
               onClick={() => handleFilterChange({ offset: filters.offset + filters.limit }, true)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 border border-gray-300 rounded bg-white hover:bg-gray-50 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              className="ql-btn-secondary px-2.5 py-1 text-xs"
             >
               <span>Next</span>
               <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -162,19 +163,19 @@ export default function ComplaintLedgerView({ onOpenComplaintHash, onFindSimilar
         </div>
 
         {listStatus === 'loading' && (
-          <div className="p-8 text-center text-sm text-gray-500 animate-pulse">
+          <div className="p-8 text-center text-sm text-slate-400 animate-pulse">
             Querying complaint records...
           </div>
         )}
 
         {listStatus !== 'loading' && items.length === 0 && (
           <div className="p-8 text-center space-y-3">
-            <p className="text-sm font-medium text-gray-700">No complaints match your current filters.</p>
+            <p className="text-sm font-medium text-slate-300">No complaints match your current filters.</p>
             {filters.syntheticScope === 'real_only' && (
               <button
                 type="button"
                 onClick={() => handleFilterChange({ syntheticScope: 'all', offset: 0 }, true)}
-                className="px-3.5 py-1.5 text-xs font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-md hover:bg-indigo-100"
+                className="ql-btn-indigo-subtle px-3.5 py-1.5 text-xs"
               >
                 Include Synthetic Demo Records
               </button>
@@ -187,7 +188,7 @@ export default function ComplaintLedgerView({ onOpenComplaintHash, onFindSimilar
             {/* Desktop Table */}
             <div className="hidden md:block overflow-x-auto">
               <table className="min-w-full text-sm border-collapse">
-                <thead className="bg-gray-50 text-xs text-gray-600 uppercase tracking-wider">
+                <thead className="bg-[#172033] text-[11px] text-slate-300 uppercase tracking-wider border-b border-[var(--ql-border-subtle)]">
                   <tr>
                     <th className="px-4 py-3 text-left font-semibold">Effective Severity</th>
                     <th className="px-4 py-3 text-left font-semibold">QA Review</th>
@@ -197,51 +198,51 @@ export default function ComplaintLedgerView({ onOpenComplaintHash, onFindSimilar
                     <th className="px-4 py-3 text-right font-semibold">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-[#1E2B40]">
                   {items.map((row) => (
-                    <tr key={row.id} className="hover:bg-gray-50/70">
-                      <td className="px-4 py-3 whitespace-nowrap">
+                    <tr key={row.id} className="hover:bg-[#172033]/75 transition-colors">
+                      <td className="px-4 py-3.5 whitespace-nowrap">
                         <div className="flex flex-col gap-1 items-start">
                           <SeverityBadge severity={row.effective_severity} />
                           {row.qa_reviewer_severity && row.risk_severity && (
-                            <span className="text-[11px] text-gray-500">
+                            <span className="text-[11px] text-slate-400">
                               Prelim: {row.risk_severity}
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-4 py-3.5 whitespace-nowrap">
                         <ReviewStatusBadge status={row.qa_review_status} />
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-gray-900">{row.product_name || '—'}</div>
-                        <div className="text-xs text-gray-500 font-mono">
+                      <td className="px-4 py-3.5">
+                        <div className="font-semibold text-slate-100">{row.product_name || '—'}</div>
+                        <div className="text-xs text-slate-400 font-mono mt-0.5">
                           Batch: {row.batch_lot_number || '—'}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-xs text-gray-700 max-w-[240px]">
+                      <td className="px-4 py-3.5 text-xs text-slate-300 max-w-[240px] leading-relaxed">
                         {row.complaint_type || '—'}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="flex flex-col gap-1 items-start">
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <div className="flex flex-col gap-1.5 items-start">
                           {row.is_synthetic ? (
                             <SyntheticBadge
                               isSynthetic={row.is_synthetic}
                               syntheticRecordId={row.synthetic_record_id}
                             />
                           ) : (
-                            <span className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                            <span className="text-[11px] font-medium text-emerald-300 bg-emerald-950/55 border border-emerald-500/35 px-2 py-0.5 rounded-md">
                               Real Record
                             </span>
                           )}
-                          <span className="text-[11px] text-gray-500 uppercase">{row.status}</span>
+                          <span className="text-[11px] font-mono text-slate-400 uppercase">{row.status}</span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => handleOpenRecord(row.id)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200 rounded hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                          className="ql-btn-indigo-subtle px-3 py-1.5 text-xs"
                         >
                           <span>Inspect / Review</span>
                           <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -254,7 +255,7 @@ export default function ComplaintLedgerView({ onOpenComplaintHash, onFindSimilar
             </div>
 
             {/* Mobile Cards */}
-            <div className="md:hidden divide-y divide-gray-100">
+            <div className="md:hidden divide-y divide-[#1E2B40]">
               {items.map((row) => (
                 <div key={row.id} className="p-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -262,20 +263,29 @@ export default function ComplaintLedgerView({ onOpenComplaintHash, onFindSimilar
                     <ReviewStatusBadge status={row.qa_review_status} />
                   </div>
                   <div>
-                    <div className="font-semibold text-gray-900">{row.product_name || '—'}</div>
-                    <div className="text-xs text-gray-500 font-mono">
+                    <div className="font-semibold text-slate-100">{row.product_name || '—'}</div>
+                    <div className="text-xs text-slate-400 font-mono mt-0.5">
                       Batch: {row.batch_lot_number || '—'}
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <SyntheticBadge
-                      isSynthetic={row.is_synthetic}
-                      syntheticRecordId={row.synthetic_record_id}
-                    />
+                  {row.complaint_type && (
+                    <div className="text-xs text-slate-300">{row.complaint_type}</div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    {row.is_synthetic ? (
+                      <SyntheticBadge
+                        isSynthetic={row.is_synthetic}
+                        syntheticRecordId={row.synthetic_record_id}
+                      />
+                    ) : (
+                      <span className="text-[11px] font-medium text-emerald-300 bg-emerald-950/55 border border-emerald-500/35 px-2 py-0.5 rounded-md">
+                        Real Record
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleOpenRecord(row.id)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200 rounded"
+                      className="ql-btn-indigo-subtle px-3 py-1.5 text-xs"
                     >
                       <span>Inspect / Review</span>
                       <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
