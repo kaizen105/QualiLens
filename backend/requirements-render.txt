@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+sqlalchemy
+psycopg[binary]
+psycopg2-binary
+pydantic
+langgraph
+langchain-core
+groq
+pymupdf
+python-multipart
+python-dotenv
+alembic
+pgvector

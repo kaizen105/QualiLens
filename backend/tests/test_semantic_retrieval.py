@@ -184,3 +184,30 @@ def test_retrieval_evaluation_benchmark_recall_and_vector_health_MOCKED_DB(seede
     assert report["vector_health"]["zero_norm_vectors"] == 0
     assert report["vector_health"]["nan_vectors"] == 0
     assert report["vector_health"]["wrong_dimension_vectors"] == 0
+
+
+def test_hf_inference_embedder_normalizes_and_validates_MOCKED(monkeypatch):
+    import math
+    import httpx
+    from app.services.embeddings import HFInferenceEmbedder, get_default_embedder
+
+    monkeypatch.setenv("EMBEDDING_PROVIDER", "hf_inference")
+    monkeypatch.setenv("HF_TOKEN", "hf_test_token")
+    embedder = get_default_embedder()
+    assert isinstance(embedder, HFInferenceEmbedder)
+
+    raw_vec = [2.0] + [0.0] * 383
+
+    class FakeResp:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return [raw_vec]
+
+    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: FakeResp())
+    out = embedder.embed_texts(["cracked vial"])
+    assert len(out) == 1
+    assert len(out[0]) == 384
+    norm = math.sqrt(sum(x * x for x in out[0]))
+    assert abs(norm - 1.0) < 1e-6

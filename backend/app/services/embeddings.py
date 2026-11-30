@@ -104,11 +104,78 @@ class SentenceTransformerEmbedder:
         return [arr[i].tolist() for i in range(len(texts))]
 
 
+def _l2_normalize(vector: Sequence[float]) -> List[float]:
+    floats = [float(x) for x in vector]
+    norm = math.sqrt(sum(x * x for x in floats))
+    if norm <= 1e-12:
+        raise ValueError("Embedding is a zero-norm vector.")
+    return [x / norm for x in floats]
+
+
+class HFInferenceEmbedder:
+    """
+    Lightweight HTTP embedder using Hugging Face Router Inference API so low-RAM
+    web hosts (e.g. Render 512 MB free tier) avoid loading PyTorch locally while
+    producing compatible embeddings for stored SentenceTransformer vectors.
+    """
+
+    def __init__(self, model_name: str, model_version: str, dimension: int) -> None:
+        self.model_name = model_name
+        self.model_version = model_version
+        self.dimension = dimension
+
+    def embed_texts(self, texts: Sequence[str], batch_size: int = 128) -> List[List[float]]:
+        if not texts:
+            return []
+        import httpx
+
+        token = (os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACEHUB_API_TOKEN") or "").strip()
+        if not token:
+            raise RuntimeError("HF_TOKEN is required when EMBEDDING_PROVIDER=hf_inference.")
+
+        endpoint = (
+            os.getenv("HF_INFERENCE_URL")
+            or f"https://router.huggingface.co/hf-inference/models/{self.model_name}/pipeline/feature-extraction"
+        ).strip()
+        timeout = float(os.getenv("HF_INFERENCE_TIMEOUT_SECONDS", "25.0"))
+        headers = {"Authorization": f"Bearer {token}"}
+
+        vectors: List[List[float]] = []
+        step = max(1, batch_size)
+        for i in range(0, len(texts), step):
+            chunk = list(texts[i : i + step])
+            resp = httpx.post(
+                endpoint,
+                headers=headers,
+                json={"inputs": chunk},
+                timeout=timeout,
+            )
+            resp.raise_for_status()
+            payload = resp.json()
+            rows = [payload] if payload and isinstance(payload[0], (int, float)) else payload
+            if not isinstance(rows, list) or len(rows) != len(chunk):
+                raise ValueError(
+                    f"Unexpected HF inference embedding payload size for {len(chunk)} input(s)."
+                )
+            for row in rows:
+                normalized = _l2_normalize(row)
+                vectors.append(validate_embedding_vector(normalized, self.dimension))
+        return vectors
+
+
 @lru_cache(maxsize=2)
 def _cached_embedder(model_name: str, model_version: str, dimension: int) -> SentenceTransformerEmbedder:
     return SentenceTransformerEmbedder(model_name=model_name, model_version=model_version, dimension=dimension)
 
 
-def get_default_embedder() -> SentenceTransformerEmbedder:
+@lru_cache(maxsize=2)
+def _cached_hf_embedder(model_name: str, model_version: str, dimension: int) -> HFInferenceEmbedder:
+    return HFInferenceEmbedder(model_name=model_name, model_version=model_version, dimension=dimension)
+
+
+def get_default_embedder() -> EmbedderProtocol:
     model_name, model_revision, dim, _ = get_embedding_config()
+    provider = os.getenv("EMBEDDING_PROVIDER", "sentence_transformer").strip().lower()
+    if provider == "hf_inference":
+        return _cached_hf_embedder(model_name, model_revision, dim)
     return _cached_embedder(model_name, model_revision, dim)
