@@ -244,3 +244,10 @@ def test_save_complaint_db_error_hides_traceback_MOCKED(client):
     assert detail["code"] == "INTERNAL_ERROR"
     assert "password" not in json.dumps(detail).lower()
     assert "traceback" not in json.dumps(detail).lower()
+
+
+def test_health_and_root_support_get_and_head_MOCKED(client):
+    assert client.get("/health").status_code == 200
+    assert client.head("/health").status_code == 200
+    assert client.get("/").status_code == 200
+    assert client.head("/").status_code == 200

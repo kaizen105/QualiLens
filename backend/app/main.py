@@ -37,7 +37,13 @@ app.add_middleware(
 app.include_router(complaints_router)
 
 
-@app.get("/health")
+@app.api_route("/", methods=["GET", "HEAD"])
+def root_status():
+    """Lightweight root status endpoint for platform probes."""
+    return {"status": "ok", "service": "QualiLens API"}
+
+
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health_check():
-    """Simple health check endpoint to verify the server is running."""
+    """Simple health check endpoint supporting both GET and HEAD monitors."""
     return {"status": "ok"}
