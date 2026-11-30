@@ -6,6 +6,10 @@
 
 QualiLens is a pharmaceutical complaint intake, triage, and retrieval workbench. It combines PyMuPDF document extraction, evidence-grounded LangGraph/Groq parsing, deterministic pharmaceutical QA risk scoring, controlled human QA review overrides, PostgreSQL + `pgvector` semantic similarity search, and Dagster synthetic batch pipelines.
 
+- **Live Web App (Vercel):** https://quali-lens.vercel.app/
+- **Live API & Swagger Docs (Render):** https://qualilens.onrender.com/docs (`/health`: https://qualilens.onrender.com/health)
+- **Live Database:** Neon PostgreSQL + `pgvector` (47,070 records, 384-dim HNSW cosine index)
+
 > **Decision-Support Disclaimer:** QualiLens provides preliminary QA decision support only. Automated classifications and risk tiers do not perform final batch disposition, close investigations, replace a validated Quality Management System (QMS), or constitute 21 CFR Part 11 electronic signatures. Verified source quotes and human QA review remain authoritative.
 
 ---
@@ -44,14 +48,15 @@ Pharmaceutical complaint inputs arrive from hospitals, pharmacies, distributors,
 
 | Layer | Technology | Details / Purpose |
 | :--- | :--- | :--- |
-| **Frontend** | React 19, Redux Toolkit, Vite 8, Tailwind CSS 4, Lucide React | 3-view QA workbench (`complaint`, `chat`, `ledger`, `semanticSearch` slices), Vitest + RTL tests, `oxlint` |
+| **Frontend** | React 19, Redux Toolkit, Vite 8, Tailwind CSS 4, Lucide React | Dark-navy 3-view QA workbench (`complaint`, `chat`, `ledger`, `semanticSearch` slices), Vitest + RTL tests, `oxlint` |
 | **Backend API** | FastAPI, Uvicorn, Pydantic v2 | REST endpoints, CORS (`GET`, `POST`, `PATCH`, `OPTIONS`), structured `{code, message, retryable}` errors |
-| **AI Orchestration** | LangGraph, LangChain Core, Groq Cloud API | Configurable `GROQ_PRIMARY_MODEL` (`llama-3.1-8b-instant`) & `GROQ_FALLBACK_MODEL` (`llama-3.3-70b-versatile`) |
+| **AI Orchestration** | LangGraph, LangChain Core, Groq Cloud API | Configurable `GROQ_PRIMARY_MODEL` (`llama-3.1-8b-instant` / `openai/gpt-oss-20b`) & `GROQ_FALLBACK_MODEL` |
 | **Document Parsing** | PyMuPDF (`fitz`) | Text PDF extraction with `[PAGE N]` citations + scanned/encrypted/corrupt PDF rejection |
 | **QA Grounding** | Deterministic Python Taxonomy & Rubric (`backend/app/qa/`) | Canonical categories, uncertainty/missing-traceability escalation, human override support |
-| **Embeddings & Vector Search** | Hugging Face `sentence-transformers` + `pgvector` | Pinned `all-MiniLM-L6-v2` @ `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`, 384-dim HNSW cosine index |
-| **Database & Migrations** | PostgreSQL 15 (`pgvector/pgvector:pg15`), SQLAlchemy 2, Alembic | Migrations `0001` (Phase 2) -> `0002` (Phase 4) -> `0003` (Phase 5 pgvector & pipeline tables) |
+| **Embeddings & Vector Search** | Hugging Face `all-MiniLM-L6-v2` (`sentence-transformers` / `onnxruntime`) + `pgvector` | Pinned @ `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`, 384-dim HNSW cosine index; lightweight ONNX mode for low-RAM cloud hosts |
+| **Database & Migrations** | PostgreSQL 15+ (`pgvector`), SQLAlchemy 2, Alembic | Migrations `0001` (Phase 2) -> `0002` (Phase 4) -> `0003` (Phase 5 pgvector & pipeline tables) |
 | **Batch Orchestration** | Dagster & Dagster Webserver | Dockerized `initial_50k_seed_job`, `nightly_incremental_job`, and `embedding_backfill_job` |
+| **Cloud Hosting** | Vercel (Frontend), Render Free Python (API), Neon (PostgreSQL + `pgvector`) | Zero-cost live demo deployment (`requirements-render.txt` + `ONNX_MODEL_FILE`) |
 
 ---
 
@@ -126,7 +131,8 @@ aivoa-complaint-system/
 │   ├── dagster.yaml                    # Dagster instance configuration
 │   ├── Dockerfile                      # Shared backend/Dagster image
 │   ├── pytest.ini
-│   ├── requirements.txt                # Runtime dependencies
+│   ├── requirements.txt                # Full runtime dependencies (including Dagster & sentence-transformers)
+│   ├── requirements-render.txt         # Slim web-API dependencies for 512 MB cloud hosts (uses ONNX Runtime)
 │   ├── requirements-dev.txt            # Test dependencies (pytest, httpx, reportlab)
 │   ├── migrations/
 │   │   ├── env.py
@@ -220,6 +226,16 @@ npm run dev
 
 Open `http://localhost:5173`.
 
+### Option C: Free Cloud Deployment (Vercel + Render + Neon)
+
+- **Database (Neon PostgreSQL + `pgvector`):** Provision a free `pgvector` database (`CREATE EXTENSION IF NOT EXISTS vector;`) and optionally mirror the seeded 47,070-row corpus (`~296 MB`) via `pg_dump --no-owner --no-acl` → `psql`.
+- **Backend API (Render Python 3 Web Service, Root Directory `backend`):**
+  - **Build Command:** `pip install -r requirements-render.txt`
+  - **Start Command:** `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT` (or `uvicorn app.main:app --host 0.0.0.0 --port $PORT` once schema is at `0003`)
+  - Uses `OnnxEmbedder` automatically (`EMBEDDING_PROVIDER=auto` + `ONNX_MODEL_FILE=onnx/model_quint8_avx2.onnx`) so query embeddings run inside `512 MB` RAM without PyTorch.
+- **Frontend (Vercel, Root Directory `frontend`):**
+  - Framework preset `Vite` (`npm run build` → `dist`), setting `VITE_API_BASE_URL` to your Render API URL and adding the Vercel origin to `CORS_ALLOWED_ORIGINS` on Render.
+
 ---
 
 ## 7. Environment Variables
@@ -241,6 +257,9 @@ Open `http://localhost:5173`.
 | `EMBEDDING_MODEL_REVISION` | `1110a243fdf4706b3f48f1d95db1a4f5529b4d41` | Pinned Hugging Face commit SHA |
 | `EMBEDDING_DIMENSION` | `384` | Expected vector dimensionality |
 | `EMBEDDING_BATCH_SIZE` | `128` | Embedding encode batch size |
+| `EMBEDDING_PROVIDER` | `auto` (`sentence_transformer`, `onnx`, `hf_inference`) | Auto-selects `sentence_transformers` locally and `OnnxEmbedder` on slim web deploys |
+| `ONNX_MODEL_FILE` | `onnx/model.onnx` (or `onnx/model_quint8_avx2.onnx`) | ONNX file resolved from the pinned Hugging Face revision in `onnx` mode |
+| `HF_TOKEN` | *(optional)* | Required only if `EMBEDDING_PROVIDER=hf_inference` |
 | `SYNTHETIC_SEED` | `42` | Deterministic seed for synthetic generator |
 | `INCREMENTAL_BATCH_SIZE` | `500` | Default batch size for `nightly_incremental_job` |
 
@@ -319,6 +338,7 @@ npm run build
 - **No Authentication / RBAC / E-Signatures:** `PATCH /api/complaints/{id}/qa-review` records `actor="qa_reviewer_unauthenticated"` as a placeholder until authentication and RBAC are added.
 - **File Parsing Scope:** `.pdf` extraction uses PyMuPDF text extraction (scanned image-only PDFs without embedded text return `422 SCANNED_PDF_UNSUPPORTED`; OCR is not included). `.eml` uploads are decoded as plain UTF-8 text without RFC 822 MIME/attachment parsing.
 - **Retrieval Benchmark Notes:** Across `eval_queries.json` (`15` labeled queries on the 47k synthetic `pgvector` index), 13/15 hit Rank 1 (`Recall@5=0.8667`, `Recall@10=0.8667`, `MRR=0.8667`, `planted_anomaly_recall_at_5=1.0`). Two misses (`Q08_PHYSICAL_CHIPPED` zero-shot MiniLM ranking overlap and `Q11_COA_INQUIRY` HNSW dense synthetic cluster island miss vs. Rank 1 under exact cosine scan) are documented benchmarks, not tuned for artificial scores.
+- **Free-Tier Cold Starts:** On Render's free web tier, the API spins down after ~15 minutes of inactivity and takes ~45–60s to wake on the first request.
 
 ---
 
