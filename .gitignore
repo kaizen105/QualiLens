@@ -12,3 +12,4 @@ build/
 .DS_Store
 .vscode/
 .idea/
+QUALILENS_EXISTING_CODEBASE_AUDIT.md
