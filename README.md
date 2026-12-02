@@ -338,10 +338,10 @@ npm run build
 - **No Authentication / RBAC / E-Signatures:** `PATCH /api/complaints/{id}/qa-review` records `actor="qa_reviewer_unauthenticated"` as a placeholder until authentication and RBAC are added.
 - **File Parsing Scope:** `.pdf` extraction uses PyMuPDF text extraction (scanned image-only PDFs without embedded text return `422 SCANNED_PDF_UNSUPPORTED`; OCR is not included). `.eml` uploads are decoded as plain UTF-8 text without RFC 822 MIME/attachment parsing.
 - **Retrieval Benchmark Notes:** Across `eval_queries.json` (`15` labeled queries on the 47k synthetic `pgvector` index), 13/15 hit Rank 1 (`Recall@5=0.8667`, `Recall@10=0.8667`, `MRR=0.8667`, `planted_anomaly_recall_at_5=1.0`). Two misses (`Q08_PHYSICAL_CHIPPED` zero-shot MiniLM ranking overlap and `Q11_COA_INQUIRY` HNSW dense synthetic cluster island miss vs. Rank 1 under exact cosine scan) are documented benchmarks, not tuned for artificial scores.
-- **Free-Tier Cold Starts:** On Render's free web tier, the API spins down after ~15 minutes of inactivity and takes ~45–60s to wake on the first request.
+- **Free-Tier Cold Starts:** On Render's free web tier, the API spins down after ~15 minutes of inactivity and takes ~45 to 60s to wake on the first request.
 
 ---
 
 ## License
 
-Internal Pharmaceutical Quality Assurance Prototype — Decision Support Only.
+Internal Pharmaceutical Quality Assurance Prototype (Decision Support Only).
