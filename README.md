@@ -56,7 +56,7 @@ Pharmaceutical complaint inputs arrive from hospitals, pharmacies, distributors,
 | **Embeddings & Vector Search** | Hugging Face `all-MiniLM-L6-v2` (`sentence-transformers` / `onnxruntime`) + `pgvector` | Pinned @ `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`, 384-dim HNSW cosine index; lightweight ONNX mode for low-RAM cloud hosts |
 | **Database & Migrations** | PostgreSQL 15+ (`pgvector`), SQLAlchemy 2, Alembic | Migrations `0001` (Phase 2) -> `0002` (Phase 4) -> `0003` (Phase 5 pgvector & pipeline tables) |
 | **Batch Orchestration** | Dagster & Dagster Webserver | Dockerized `initial_50k_seed_job`, `nightly_incremental_job`, and `embedding_backfill_job` |
-| **Cloud Hosting** | Vercel (Frontend), Render Free Python (API), Neon (PostgreSQL + `pgvector`) | Zero-cost live demo deployment (`requirements-render.txt` + `ONNX_MODEL_FILE`) |
+| **Cloud Hosting & Uptime** | Vercel (Frontend), Render Free Python (API), Neon (PostgreSQL + `pgvector`), UptimeRobot | Zero-cost live demo (`requirements-render.txt` + `ONNX_MODEL_FILE`) kept warm via 5-min `/health` pings |
 
 ---
 
@@ -235,6 +235,8 @@ Open `http://localhost:5173`.
   - Uses `OnnxEmbedder` automatically (`EMBEDDING_PROVIDER=auto` + `ONNX_MODEL_FILE=onnx/model_quint8_avx2.onnx`) so query embeddings run inside `512 MB` RAM without PyTorch.
 - **Frontend (Vercel, Root Directory `frontend`):**
   - Framework preset `Vite` (`npm run build` → `dist`), setting `VITE_API_BASE_URL` to your Render API URL and adding the Vercel origin to `CORS_ALLOWED_ORIGINS` on Render.
+- **Uptime Monitoring (UptimeRobot):**
+  - Pings `https://qualilens.onrender.com/health` (`GET` / `HEAD`) every 5 minutes so the Render free-tier web service stays warm.
 
 ---
 
@@ -338,7 +340,7 @@ npm run build
 - **No Authentication / RBAC / E-Signatures:** `PATCH /api/complaints/{id}/qa-review` records `actor="qa_reviewer_unauthenticated"` as a placeholder until authentication and RBAC are added.
 - **File Parsing Scope:** `.pdf` extraction uses PyMuPDF text extraction (scanned image-only PDFs without embedded text return `422 SCANNED_PDF_UNSUPPORTED`; OCR is not included). `.eml` uploads are decoded as plain UTF-8 text without RFC 822 MIME/attachment parsing.
 - **Retrieval Benchmark Notes:** Across `eval_queries.json` (`15` labeled queries on the 47k synthetic `pgvector` index), 13/15 hit Rank 1 (`Recall@5=0.8667`, `Recall@10=0.8667`, `MRR=0.8667`, `planted_anomaly_recall_at_5=1.0`). Two misses (`Q08_PHYSICAL_CHIPPED` zero-shot MiniLM ranking overlap and `Q11_COA_INQUIRY` HNSW dense synthetic cluster island miss vs. Rank 1 under exact cosine scan) are documented benchmarks, not tuned for artificial scores.
-- **Free-Tier Cold Starts:** On Render's free web tier, the API spins down after ~15 minutes of inactivity and takes ~45 to 60s to wake on the first request.
+- **Free-Tier Cold Starts:** On Render's free web tier, an unmonitored instance spins down after ~15 minutes of inactivity (~45 to 60s cold wake). UptimeRobot pings `/health` every 5 minutes to keep the live demo warm between deploys and restarts.
 
 ---
 
